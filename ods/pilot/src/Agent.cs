@@ -203,6 +203,8 @@ namespace WindowFall.Pilot
         }
         static void Write(string text, StepContext c, WindowInfo w, CancellationToken ct)
         {
+            // Digits already on the display would join the new sum: 11 then 23*19= gives 1123*19.
+            if (Policy.IsWholeSum(text, c.Process)) { Native.Press("Esc"); Thread.Sleep(120); }
             Native.TypeText(text, Policy.SoftBreaks(c.Process), delegate { ct.ThrowIfCancellationRequested(); return Native.Pid(Native.GetForegroundWindow()) == w.Pid; });
         }
 

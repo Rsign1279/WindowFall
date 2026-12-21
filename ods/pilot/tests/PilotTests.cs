@@ -33,6 +33,9 @@ namespace WindowFall.Pilot
             Is(Verdict.Ask, Rule("click", "", "SystemSettings", El("Button", "Dark mode")), "asks in Windows Settings");
             Is(Verdict.Allow, Rule("click", "", "SystemSettings", El("ListItem", "Personalization")), "browses Windows Settings");
             Is(Verdict.Allow, Rule("click", "", "CalculatorApp", El("Button", "Clear")), "uses Calculator freely");
+            Is(true, Policy.IsWholeSum("23*19=", "CalculatorApp"), "clears Calculator before a whole sum");
+            Is(false, Policy.IsWholeSum("+5=", "CalculatorApp"), "continues from the Calculator display");
+            Is(false, Policy.IsWholeSum("23*19=", "notepad"), "clears nothing in other apps");
             Is(Verdict.Ask, Rule("click", "", "Taskmgr", El("ListItem", "Chrome")), "asks in system tools");
             Is(Verdict.Ask, Rule("click_at", "5,5", "game"), "asks when the spot is unknown");
             Is(Verdict.Refuse, Rule("type", "hunter2", "msedge", El("Edit", "Password", true)), "never types a password");

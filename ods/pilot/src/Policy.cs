@@ -36,6 +36,12 @@ namespace WindowFall.Pilot
         public static readonly HashSet<string> OwnKeys = Set("ctrl+alt+x ctrl+alt+space");
 
         static HashSet<string> Set(string s) { return new HashSet<string>(s.Split(' '), StringComparer.OrdinalIgnoreCase); }
+        // A complete sum for Calculator, not one that continues from the display such as "+5=".
+        public static bool IsWholeSum(string text, string process)
+        {
+            string t = text.Trim();
+            return process == "CalculatorApp" && t.Length > 1 && t.EndsWith("=") && (char.IsDigit(t[0]) || t[0] == '(' || t[0] == '.');
+        }
         // In chats and web pages a plain Enter can send, so line breaks use Shift+Enter there.
         public static bool SoftBreaks(string process) { return Messaging.Contains(process) || Browsers.Contains(process); }
         static bool IsShell(StepContext c) { return Shells.Contains(c.Process) || (c.Process.Equals("explorer", StringComparison.OrdinalIgnoreCase) && c.WindowTitle == "Run"); }
