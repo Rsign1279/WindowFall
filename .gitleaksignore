@@ -166,3 +166,39 @@ a4b35b934c2f627d844dfa6a6b7dbd26ea2fbc9b:ods/extensions/services/dashboard/src/l
 7b4ca0992cefbed6d5aeefdf6c111629a75ae1c3:ods/recovery/bootstrap_current/compatibility.json:generic-api-key:12
 7b4ca0992cefbed6d5aeefdf6c111629a75ae1c3:ods/recovery/bootstrap_current/compatibility.json:generic-api-key:13
 7b4ca0992cefbed6d5aeefdf6c111629a75ae1c3:ods/recovery/bootstrap_current/compatibility.json:generic-api-key:14
+
+# WindowFall imported the ODS source as one commit, so the reviewed false
+# positives above have new fingerprints: storage key names, checksums and
+# synthetic test or documentation values. Every line was read before adding.
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/library/services/keycloak/compose.yaml:generic-api-key:20
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/library/workflows/comfyui/README.md:curl-auth-header:35
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/library/workflows/comfyui/README.md:curl-auth-header:67
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/library/workflows/flowise/README.md:curl-auth-header:30
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/library/workflows/langflow/README.md:curl-auth-header:30
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/ape/tests/conftest.py:generic-api-key:19
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/dashboard/src/components/PixelCommandSearch.test.jsx:generic-api-key:78
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/dashboard/src/lib/pixelConversationWriter.test.js:generic-api-key:31
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/dashboard/src/lib/pixelConversations.js:generic-api-key:7
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/dashboard/src/lib/pixelConversations.test.js:generic-api-key:11
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/dashboard/src/lib/pixelConversations.test.js:generic-api-key:43
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/dashboard/src/lib/pixelSavedPrompts.js:generic-api-key:1
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/dashboard/src/pages/Pixel.legacy-history.test.jsx:generic-api-key:6
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/litellm/README.md:curl-auth-header:103
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/model-router/tests/test_router.py:generic-api-key:1241
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/model-router/tests/test_router.py:generic-api-key:2268
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/pixel-model-relay/tests/test_relay.py:generic-api-key:77
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/privacy-shield/pii_scrubber.py:generic-api-key:268
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/privacy-shield/tests/test_pii_scrubber.py:generic-api-key:125
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/privacy-shield/tests/test_pii_scrubber.py:generic-api-key:131
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/extensions/services/privacy-shield/tests/test_pii_scrubber.py:generic-api-key:181
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/installers/macos/lib/env-generator.sh:generic-api-key:606
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/tests/pixel_inference/test_advice_process.py:generic-api-key:100
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/tests/pixel_settings/test_host_body_deadline.py:generic-api-key:22
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/tests/test-perplexica-entrypoint.py:generic-api-key:519
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/vendor/pixel/RELEASE-MANIFEST.json:generic-api-key:319
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/vendor/pixel/scripts/generated/release.env:discord-api-token:17
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/vendor/pixel/security-evals/agent-comparison/task-battery-v1.json:generic-api-key:179
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/vendor/pixel/tests/test_frontier_broker.py:generic-api-key:1309
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/vendor/pixel/tests/test_mesh_peer.py:generic-api-key:2879
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/vendor/pixel/tests/test_ops_broker.py:curl-auth-header:177
+66d33e76ad8494fb5b4857e9038e5bb1a0a2aaf1:ods/vendor/pixel/tests/test_source_audit.py:generic-api-key:178
