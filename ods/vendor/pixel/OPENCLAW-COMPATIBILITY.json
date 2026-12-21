@@ -3,6 +3,21 @@
   "schemaVersion": 1,
   "combinations": [
     {
+      "pixel": "4.3.34",
+      "openclaw": "2026.6.33",
+      "plugins": {
+        "@openclaw/discord": "2026.6.33",
+        "@openclaw/searxng-plugin": "2026.6.33",
+        "@openclaw/llama-cpp-provider": "2026.6.33"
+      },
+      "status": "candidate",
+      "qualifiedAt": "2026-12-21",
+      "evidence": {
+        "sourceCommit": "66336e45e37dfc79ee4d7d24d28e460418abc806",
+        "liveAudit": "ODS-QUALIFICATION-4.3.34.md"
+      }
+    },
+    {
       "pixel": "4.3.33",
       "openclaw": "2026.6.33",
       "plugins": {
