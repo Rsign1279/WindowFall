@@ -24,8 +24,8 @@ from .connection import normalize_connection
 from .connection_transport import probe_connection
 from .store import MAX_BYTES, StoreError, decode_document
 
-PIXEL_COMMIT = '3d2acd8f22a53d28b36b7e6ee017bb3143dc428b'
-PIXEL_BUNDLE_SHA256 = 'f136282398bdcabe5590af360e5bdce6e0e89ae28e29e8376d3bd7f8a05266e9'
+PIXEL_COMMIT = 'bcadb4e2cb2a60c2b6f055e5a2f299464d467b55'
+PIXEL_BUNDLE_SHA256 = '5f667205c7941eebc16d2348cb312cfb4b9b7e35f2539fdbbfccaaba3640034b'
 PIXEL_BUNDLE = Path(__file__).resolve().parents[2]/'vendor/pixel.bundle'
 # Preparation follows the current paired installer. Loading must not rewrite or
 # invalidate clients prepared with an earlier supported renderer. These exact

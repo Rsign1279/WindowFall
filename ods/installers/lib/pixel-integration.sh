@@ -173,8 +173,8 @@ _ods_pixel_secure_owner_directory() {
 
 # The public ODS release carries Pixel source and a one-commit local bundle.
 # Owner-controlled local checkouts remain explicit developer overrides.
-ODS_PIXEL_BUNDLED_REF='3d2acd8f22a53d28b36b7e6ee017bb3143dc428b'
-ODS_PIXEL_BUNDLED_SHA256='f136282398bdcabe5590af360e5bdce6e0e89ae28e29e8376d3bd7f8a05266e9'
+ODS_PIXEL_BUNDLED_REF='bcadb4e2cb2a60c2b6f055e5a2f299464d467b55'
+ODS_PIXEL_BUNDLED_SHA256='5f667205c7941eebc16d2348cb312cfb4b9b7e35f2539fdbbfccaaba3640034b'
 
 ods_pixel_bundled_source() {
     local bundle="${INSTALL_DIR:?}/vendor/pixel.bundle"

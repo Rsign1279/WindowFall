@@ -12,8 +12,8 @@ The visible source is duplicated into `vendor/pixel.bundle` solely so existing
 Pixel installation code can use exact-commit Git verification without network
 or private credentials. The bundle contains one new synthetic root commit with
 public Osmantic release identity and no ancestors. Its commit is
-`3d2acd8f22a53d28b36b7e6ee017bb3143dc428b`, and its SHA-256 is
-`f136282398bdcabe5590af360e5bdce6e0e89ae28e29e8376d3bd7f8a05266e9`.
+`bcadb4e2cb2a60c2b6f055e5a2f299464d467b55`, and its SHA-256 is
+`5f667205c7941eebc16d2348cb312cfb4b9b7e35f2539fdbbfccaaba3640034b`.
 Run `python3 scripts/verify-pixel-bundle.py` to check the bundle against the
 visible source, tracked executable modes, and those pins. The `pixel` launcher
 and the install/bootstrap scripts must retain executable Git modes.
@@ -250,3 +250,22 @@ above identify this candidate. The prior 4.3.32 bundle commit
 `4bf2203c56cce323490e41e36736062d4f74cf39` and digest
 `0f45a292d978bd766d19606404554a0ebdca6e1f8e0fb95d870e2f7d3ceded5b` remain historical identities in Git
 and in existing clients' retained receipts. No release signature was generated.
+
+## WindowFall-maintained 4.3.34 Courier dependency candidate
+
+WindowFall, a public fork of ODS, updates Web Courier's hash-locked
+lxml_html_clean to 0.4.7 for CVE-2026-141555. It is not an Osmantic release, and
+an upstream 4.3.34 would hold different source: a later merge must take a higher
+version. `pixel/ODS-QUALIFICATION-4.3.34.md` records the validation and the
+installed upgrade qualification still required.
+
+The public vendor tree is `32837f19c96ed3c1b2ac4fe9497ba603edbeb7ea` at WindowFall
+source commit `c54ec2058c06c5f5921a7a23c9b14990d6409dc3`. Two independent empty bare
+repositories using the alternates procedure above produced byte-identical
+bundles (Git 2.54 on Windows, `pack.threads=1`), and the same procedure first
+reproduced the 4.3.33 bundle commit. The retained Osmantic author, timestamp and
+message are reproducibility metadata that `scripts/verify-pixel-bundle.py`
+requires, not an upstream signature or approval. The prior 4.3.33 bundle commit
+`3d2acd8f22a53d28b36b7e6ee017bb3143dc428b` and digest
+`f136282398bdcabe5590af360e5bdce6e0e89ae28e29e8376d3bd7f8a05266e9`
+remain historical identities. No release signature was generated.
