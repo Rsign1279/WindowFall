@@ -19,9 +19,9 @@ Windows prerequisites.
     $odsSrc = Join-Path $env:TEMP ('ods-install-' + [guid]::NewGuid().ToString('N'))
     $odsZip = Join-Path $odsSrc 'ods-main.zip'
     New-Item -ItemType Directory -Path $odsSrc | Out-Null
-    Invoke-WebRequest -UseBasicParsing 'https://github.com/Osmantic/ODS/archive/refs/heads/main.zip' -OutFile $odsZip
+    Invoke-WebRequest -UseBasicParsing 'https://github.com/Rsign1279/WindowFall/archive/refs/heads/main.zip' -OutFile $odsZip
     Expand-Archive -LiteralPath $odsZip -DestinationPath $odsSrc
-    $odsEntry = Join-Path $odsSrc 'ODS-main\install.ps1'
+    $odsEntry = Join-Path $odsSrc 'WindowFall-main\install.ps1'
     if (-not (Test-Path -LiteralPath $odsEntry -PathType Leaf)) { throw 'The downloaded archive does not contain the ODS installer.' }
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
     & $odsEntry

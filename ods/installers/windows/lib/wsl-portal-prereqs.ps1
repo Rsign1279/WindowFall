@@ -51,7 +51,7 @@ function New-ODSPortalResumeScript([string]$EntryScript, [System.Collections.IDi
         '# Written by the ODS Windows setup to continue after a restart. Safe to delete.',
         "`$host.UI.RawUI.WindowTitle = 'ODS setup (continuing after restart)'",
         "if (-not (Test-Path -LiteralPath $entry)) {",
-        "    Write-Host 'The downloaded ODS setup files are no longer available. Paste the install command from https://github.com/Osmantic/ODS again.' -ForegroundColor Yellow",
+        "    Write-Host 'The downloaded ODS setup files are no longer available. Paste the install command from https://github.com/Rsign1279/WindowFall again.' -ForegroundColor Yellow",
         '    return',
         '}',
         "Set-Location -LiteralPath $folder",

@@ -11,7 +11,11 @@ $script:badDigest = $false
 $script:badVersion = $false
 function Write-AIWarn { param($Message) }
 function Get-ODSOpenCodeRelease {
-    $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('archive')))
+    # SHA256.HashData and Convert.ToHexString need .NET 5; Windows PowerShell 5.1,
+    # the one every Windows PC has, runs on .NET Framework.
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes('archive'))).Replace('-', '') }
+    finally { $sha256.Dispose() }
     if ($script:badDigest) { $hash = 'bad' }
     return [pscustomobject]@{ version='1.18.32'; asset='opencode-windows-x64-baseline.zip'; sha256=$hash }
 }

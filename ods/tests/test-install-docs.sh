@@ -8,7 +8,7 @@ REPO_ROOT="$(cd "$ROOT_DIR/.." && pwd)"
 
 CANONICAL_ENDPOINT="https://install.osmantic.com/ods.sh"
 CANONICAL_REPO_URL="https://github.com/Osmantic/ODS.git"
-WINDOWS_SOURCE_ZIP_URL="https://github.com/Osmantic/ODS/archive/refs/heads/main.zip"
+WINDOWS_SOURCE_ZIP_URL="https://github.com/Rsign1279/WindowFall/archive/refs/heads/main.zip"
 PUBLISHED_VERSION="$(
     python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["release"]["stable_version"])' \
         "$ROOT_DIR/manifest.json"
@@ -302,7 +302,7 @@ for file in "${windows_copy_paste_docs[@]}"; do
         require_literal "$file" "[guid]::NewGuid().ToString('N')" "Windows collision-free temporary source directory"
         require_literal "$file" 'Expand-Archive -LiteralPath $odsZip -DestinationPath $odsSrc' "Windows source ZIP expansion"
         require_literal "$file" "\$ErrorActionPreference = 'Stop'" "Windows fail-fast bootstrap"
-        require_literal "$file" "'ODS-main\\install.ps1'" "Exact Windows installer archive entry"
+        require_literal "$file" "'WindowFall-main\\install.ps1'" "Exact Windows installer archive entry"
         require_literal "$file" '& $odsEntry' "Windows installer invocation"
     fi
     if grep -qF 'Remove-Item -LiteralPath $odsSrc -Recurse' "$file"; then

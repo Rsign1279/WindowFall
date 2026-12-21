@@ -32,7 +32,7 @@ try {
             $script:extracted = $true
             if ($script:fixtureFailure -eq 'extract') { Write-Error 'fixture extraction failure'; return }
             if ($script:fixtureFailure -eq 'missing-entry') { return }
-            $folder = Join-Path $DestinationPath 'ODS-main'
+            $folder = Join-Path $DestinationPath 'WindowFall-main'
             $null = New-Item -ItemType Directory -Path $folder
             [IO.File]::WriteAllText((Join-Path $folder 'install.ps1'), '[IO.File]::WriteAllText((Join-Path $env:TEMP "entry-ran"), "yes")')
         }

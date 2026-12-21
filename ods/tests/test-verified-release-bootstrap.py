@@ -148,5 +148,5 @@ def test_qualification_commands_match_reviewed_bootstrap_bodies():
     # The public path must remain usable before the first eligible release.
     # Activating the verified channel requires a separate qualification change.
     assert 'ods/docs/VERIFIED_INSTALL_PREVIEW.md' in readme
-    assert 'https://github.com/Osmantic/ODS/archive/refs/heads/main.zip' in readme
+    assert 'https://github.com/Rsign1279/WindowFall/archive/refs/heads/main.zip' in readme
     assert 'gh attestation verify' not in readme

@@ -1,7 +1,50 @@
 
+# WindowFall
+
+**A Windows-focused fork of [ODS](https://github.com/Osmantic/ODS), private AI on hardware you own, with a redesigned app and a smooth cursor you can make your own.**
+
+![WindowFall home screen with starter ideas and light falling through a window](ods/docs/images/windowfall/home.webp)
+
+| Dashboard | Cursor settings | Wallpapers and accents |
+|---|---|---|
+| ![Dashboard with live readings as tiles](ods/docs/images/windowfall/dashboard.webp) | ![Cursor styles, colors and feel](ods/docs/images/windowfall/cursor.webp) | ![Aurora wallpaper with the amber accent](ods/docs/images/windowfall/wallpaper.webp) |
+
+## What this fork changes
+
+- **A new look.** One slate palette, six accent colors, larger text, readings as tiles, models and extensions as cards, and starter ideas on the home screen.
+- **A smooth cursor.** Four styles, any color, size, smoothness, snap to buttons, click ripple and trail, in **Settings → Cursor**. The tip is never delayed; only the halo glides. It turns itself off for touch, reduced motion and Windows contrast themes, and text fields keep the normal text cursor.
+- **Lighter on Windows.** Icons, meters and the mascot no longer animate when nothing is happening, and built-in wallpapers no longer blur the whole window live. With the Dashboard open and idle in Edge, the browser's GPU process went from about 31% to 3% of one CPU core (one PC, sample data, so expect different numbers on yours).
+- **Windows PowerShell 5.1.** The Windows test that needed a newer PowerShell now runs on the version that ships with Windows, and the install command below installs this fork.
+
+Everything else, including the installer, services and Portal, is ODS.
+
+## Try it without installing
+
+This opens the app with sample data. It needs only Git and [Node.js](https://nodejs.org) 20.19, 22.12 or newer: no Docker, WSL2, GPU or model.
+
+```shell
+git clone https://github.com/Rsign1279/WindowFall.git C:\WindowFall
+cd C:\WindowFall\ods\extensions\services\dashboard
+npm ci
+npm run demo
+```
+
+Then open http://localhost:3003. Keep the folder path short: Windows can refuse to start build tools from paths longer than 260 characters.
+
+## Before you install
+
+- To install on Windows, use the [Windows command](#windows) below. It downloads and installs this fork.
+- The hosted Linux and macOS command (`install.osmantic.com`) installs the **original** ODS. For this fork on those systems, use the [source install](#other-install-paths).
+- The update notice in the app follows releases of the original, `https://github.com/Osmantic/ODS.git`, because that is where security fixes appear first. They reach this fork only after they are merged here.
+- Licenses are unchanged: ODS is Apache-2.0, and Portal may be used only inside ODS or a fork of it. See [Licensing](ods/LICENSING.md). This fork is not made or endorsed by Osmantic.
+
+---
+
+The rest of this page is the ODS README.
+
 <div align="center">
 
-# ODS
+## ODS
 
 **Private AI on hardware you own.**
 
@@ -75,9 +118,9 @@ Open a normal PowerShell window (not "Run as administrator") and paste this bloc
     $odsSrc = Join-Path $env:TEMP ('ods-install-' + [guid]::NewGuid().ToString('N'))
     $odsZip = Join-Path $odsSrc 'ods-main.zip'
     New-Item -ItemType Directory -Path $odsSrc | Out-Null
-    Invoke-WebRequest -UseBasicParsing 'https://github.com/Osmantic/ODS/archive/refs/heads/main.zip' -OutFile $odsZip
+    Invoke-WebRequest -UseBasicParsing 'https://github.com/Rsign1279/WindowFall/archive/refs/heads/main.zip' -OutFile $odsZip
     Expand-Archive -LiteralPath $odsZip -DestinationPath $odsSrc
-    $odsEntry = Join-Path $odsSrc 'ODS-main\install.ps1'
+    $odsEntry = Join-Path $odsSrc 'WindowFall-main\install.ps1'
     if (-not (Test-Path -LiteralPath $odsEntry -PathType Leaf)) { throw 'The downloaded archive does not contain the ODS installer.' }
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
     & $odsEntry
@@ -120,8 +163,8 @@ Applications can call containerized llama.cpp directly at `http://localhost:1143
 <summary><b>Manual install (Linux)</b></summary>
 
 ```bash
-git clone https://github.com/Osmantic/ODS.git
-cd ODS/ods
+git clone https://github.com/Rsign1279/WindowFall.git
+cd WindowFall/ods
 ./install.sh
 ```
 
@@ -133,8 +176,8 @@ cd ODS/ods
 Requires Apple Silicon (M1+) and Docker Desktop running.
 
 ```bash
-git clone https://github.com/Osmantic/ODS.git ~/src/ODS
-cd ~/src/ODS/ods
+git clone https://github.com/Rsign1279/WindowFall.git ~/src/WindowFall
+cd ~/src/WindowFall/ods
 ./install.sh
 ```
 
@@ -147,7 +190,7 @@ Manage the installation with `./ods-macos.sh status`. See the [macOS Quickstart]
 <details>
 <summary><b>Cloud mode (no local GPU)</b></summary>
 
-From a source checkout (`cd ODS/ods`), select cloud inference through LiteLLM and add your provider API keys to `.env`:
+From a source checkout (`cd WindowFall/ods`), select cloud inference through LiteLLM and add your provider API keys to `.env`:
 
 ```bash
 ./install.sh --cloud
@@ -158,7 +201,7 @@ From a source checkout (`cd ODS/ods`), select cloud inference through LiteLLM an
 <details>
 <summary><b>Port conflicts</b></summary>
 
-Each published port has an environment override listed in [`.env.example`](ods/.env.example). For example, on Linux from `ODS/ods`, with Open WebUI selected:
+Each published port has an environment override listed in [`.env.example`](ods/.env.example). For example, on Linux from `WindowFall/ods`, with Open WebUI selected:
 
 ```bash
 WEBUI_PORT=9090 ./install.sh --with-webui

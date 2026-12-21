@@ -65,8 +65,25 @@ is the same folder as the default install directory `~/ods`.
 
 ### Windows
 
-Use the [Windows Quickstart](docs/WINDOWS-QUICKSTART.md#start-in-windows-powershell)
-for the maintained PowerShell command and prerequisite checks.
+Open a normal PowerShell window (not "Run as administrator") and paste this
+block. The [Windows Quickstart](docs/WINDOWS-QUICKSTART.md#start-in-windows-powershell)
+lists the prerequisite checks.
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    $odsSrc = Join-Path $env:TEMP ('ods-install-' + [guid]::NewGuid().ToString('N'))
+    $odsZip = Join-Path $odsSrc 'ods-main.zip'
+    New-Item -ItemType Directory -Path $odsSrc | Out-Null
+    Invoke-WebRequest -UseBasicParsing 'https://github.com/Rsign1279/WindowFall/archive/refs/heads/main.zip' -OutFile $odsZip
+    Expand-Archive -LiteralPath $odsZip -DestinationPath $odsSrc
+    $odsEntry = Join-Path $odsSrc 'WindowFall-main\install.ps1'
+    if (-not (Test-Path -LiteralPath $odsEntry -PathType Leaf)) { throw 'The downloaded archive does not contain the ODS installer.' }
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+    & $odsEntry
+}
+```
 
 The Windows command guides Ubuntu/WSL2 preparation and requires Pixel. Fresh installs disable Hermes; reruns preserve a previously added Hermes selection. It installs missing WSL, Docker Desktop and Ubuntu after asking, continues by itself after the one restart, and opens Portal when done. See [Windows Quickstart](docs/WINDOWS-QUICKSTART.md).
 
