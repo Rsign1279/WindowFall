@@ -164,6 +164,20 @@ restart using **Restart**; signing out is not enough. Do not delete
 `command-pending.json`. Ordinary completed command errors can be corrected and
 retried without restarting Windows.
 
+## Ollama on the same PC
+
+Ollama for Windows uses port 11434, which is also the default of the ODS model
+server. On a new installation, setup notices this and gives ODS the next free port
+from 11435, saved as `OLLAMA_PORT` in the runtime `.env`. Ollama is not changed. To
+choose the port yourself, run `$env:OLLAMA_PORT = '11500'` before setup. Both model
+servers use the same graphics memory, so quit Ollama if a model no longer fits.
+
+## Control Windows apps
+
+Portal works inside Ubuntu and cannot click in Windows apps.
+[WindowFall Pilot](../pilot/README.md) does that, and works with or without the
+rest of ODS.
+
 ## GPU placement
 
 Pixel is the agent, not the model server. NVIDIA runs the model inside WSL (Docker Desktop's NVIDIA runtime). AMD runs it in `llama-server.exe` on Windows (see step 5); ROCm is not used in WSL. Without a usable GPU the model runs on the CPU. See [WSL2 GPU guide](setup/WINDOWS-WSL2-GPU-GUIDE.md).

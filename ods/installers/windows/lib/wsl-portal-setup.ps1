@@ -443,6 +443,31 @@ function Get-ODSPortalInitProcess([string]$Distro) {
     return $name
 }
 
+function Select-ODSPortalModelPort([string]$Owner, [string]$Chosen, [int[]]$Busy) {
+    # Ollama for Windows uses 11434, the default port of the ODS model server.
+    # Returns a free port for ODS, or '' to keep the port as it is: the owner
+    # chose one, or 11434 is free or held by something else.
+    if ($Chosen -or $Owner -notlike 'ollama*') { return '' }
+    foreach ($port in 11435..11459) { if ($port -notin $Busy) { return [string]$port } }
+    return ''
+}
+
+function Get-ODSPortalModelPort([string]$Distro, [string]$InstallDir) {
+    $listeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop)
+    $holder = $listeners | Where-Object { $_.LocalPort -eq 11434 } | Select-Object -First 1
+    if ($null -eq $holder) { return '' }
+    $owner = Get-Process -Id $holder.OwningProcess -ErrorAction SilentlyContinue # $null when it just exited
+    $chosen = [string]$env:OLLAMA_PORT
+    if (-not $chosen) {
+        # An installed runtime keeps the port in its .env.
+        $script = 'f="${1:-$HOME/ods}/.env"; [ ! -f "$f" ] || sed -n "s/^OLLAMA_PORT=//p" "$f" | head -n 1'
+        $saved = Invoke-ODSPortalWsl -Arguments @('--distribution', $Distro, '--exec', 'sh', '-c', $script, 'sh', $InstallDir)
+        if ($saved.Code -ne 0) { throw "Could not read the installed model port in ${Distro}: $($saved.Error)" }
+        $chosen = ([string]$saved.Output).Trim()
+    }
+    return Select-ODSPortalModelPort $(if ($owner) { $owner.ProcessName } else { '' }) $chosen @($listeners.LocalPort | Select-Object -Unique)
+}
+
 function Invoke-ODSPortalSetup([System.Collections.IDictionary]$Options, [string]$InstallerRoot) {
     $linuxArgs = @(Get-ODSPortalLinuxArguments $Options)
     Assert-ODSPortalStateRoot ([string]$Options['StateRoot'])
@@ -518,6 +543,13 @@ function Invoke-ODSPortalSetup([System.Collections.IDictionary]$Options, [string
             $linuxArgs = @($route.Arguments)
             $forwardEnvironment = $route.Environment
             $windowsModelRoute = $forwardEnvironment.Count -gt 0
+        }
+        if (-not $windowsModelRoute) {
+            $modelPort = Get-ODSPortalModelPort $distro ([string]$Options['InstallDir'])
+            if ($modelPort) {
+                Write-Host "         Ollama already uses port 11434 on Windows, so the ODS model server will use port $modelPort. Ollama is not changed. Both can use the same graphics memory." -ForegroundColor Yellow
+                $env:OLLAMA_PORT = $modelPort # the setup child process passes it to the Linux installer
+            }
         }
     }
     # Ubuntu sees its virtual disk's growth limit, not the Windows drive that

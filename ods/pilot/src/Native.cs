@@ -1,0 +1,230 @@
+// Win32 calls: windows, mouse, keyboard and window pictures.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+namespace WindowFall.Pilot
+{
+    // An expected failure with a message the owner and the model can read.
+    public class PilotException : Exception { public PilotException(string m) : base(m) { } }
+
+    public static class Native
+    {
+        [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+        [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr extra; }
+        [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort vk, scan; public uint flags, time; public IntPtr extra; }
+        [StructLayout(LayoutKind.Explicit)] struct UNION { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+        [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public UNION u; }
+        delegate bool EnumProc(IntPtr hwnd, IntPtr l);
+
+        [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flag);
+        [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+        [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int i);
+        [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
+        [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
+        [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+        [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int size);
+        [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr token);
+        [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr t, int cls, out int v, int size, out int ret);
+
+        public static readonly int OwnPid = Process.GetCurrentProcess().Id;
+
+        public static List<IntPtr> TopWindows()
+        {
+            var list = new List<IntPtr>();
+            EnumWindows(delegate(IntPtr h, IntPtr l) { list.Add(h); return true; }, IntPtr.Zero);
+            return list; // front to back
+        }
+        public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
+        public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+        public static int Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return (int)p; }
+        // Store apps such as Settings sit inside a shared frame; this finds the app itself.
+        public static int AppPid(IntPtr h)
+        {
+            int frame = Pid(h), app = frame;
+            if (Class(h) == "ApplicationFrameWindow") EnumChildWindows(h, delegate(IntPtr c, IntPtr l) { if (Pid(c) != frame) app = Pid(c); return app == frame; }, IntPtr.Zero);
+            return app;
+        }
+        public static IntPtr Root(IntPtr h) { return GetAncestor(h, 2); }
+        public static IntPtr Owner(IntPtr h) { return GetWindow(h, 4); }
+        public static bool Cloaked(IntPtr h) { int v; return DwmGetWindowAttribute(h, 14, out v, 4) == 0 && v != 0; }
+        public static IntPtr RootAt(int x, int y) { return Root(WindowFromPoint(new POINT { X = x, Y = y })); }
+
+        // True when the window belongs to an administrator program that a
+        // normal-user process cannot control. Unreadable counts as elevated.
+        public static bool Elevated(int pid)
+        {
+            IntPtr p = OpenProcess(0x1000, false, pid);
+            if (p == IntPtr.Zero) return true;
+            try
+            {
+                IntPtr t;
+                if (!OpenProcessToken(p, 8, out t)) return true;
+                try { int v, n; return !GetTokenInformation(t, 20, out v, 4, out n) || v != 0; }
+                finally { CloseHandle(t); }
+            }
+            finally { CloseHandle(p); }
+        }
+
+        public static bool Activate(IntPtr h)
+        {
+            if (IsIconic(h)) ShowWindow(h, 9);
+            for (int i = 0; i < 6; i++)
+            {
+                if (GetForegroundWindow() == h) return true;
+                // An unassigned key: Windows lets the last input's process set the foreground.
+                if (i > 0) Send(KeyInput(0xE8, 0), KeyInput(0xE8, 2));
+                SetForegroundWindow(h);
+                Thread.Sleep(70);
+            }
+            IntPtr f = GetForegroundWindow();
+            return f == h || Owner(f) == h;
+        }
+
+        static void Send(params INPUT[] inputs)
+        {
+            if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT))) != inputs.Length)
+                throw new PilotException("Windows blocked the input.");
+        }
+        static INPUT MouseFlag(uint flags, int data)
+        {
+            var i = new INPUT { type = 0 };
+            i.u.mi = new MOUSEINPUT { dwFlags = flags, mouseData = unchecked((uint)data) };
+            return i;
+        }
+        static INPUT KeyInput(ushort vk, uint flags)
+        {
+            var i = new INPUT { type = 1 };
+            i.u.ki = new KEYBDINPUT { vk = vk, flags = flags };
+            return i;
+        }
+
+        public static void Glide(int x, int y)
+        {
+            POINT p; GetCursorPos(out p);
+            double dist = Math.Sqrt(Math.Pow(x - p.X, 2) + Math.Pow(y - p.Y, 2));
+            int steps = (int)Math.Max(1, Math.Min(26, dist / 14));
+            for (int i = 1; i <= steps; i++)
+            {
+                double t = 1 - Math.Pow(1 - (double)i / steps, 3);
+                SetCursorPos((int)(p.X + (x - p.X) * t), (int)(p.Y + (y - p.Y) * t));
+                Thread.Sleep(9);
+            }
+            SetCursorPos(x, y);
+            Send(MouseFlag(1, 0)); // a real move event so hover states update
+        }
+        public static void Click(bool right, int count)
+        {
+            uint down = right ? 8u : 2u, up = right ? 16u : 4u;
+            for (int i = 0; i < count; i++) { Send(MouseFlag(down, 0)); Thread.Sleep(25); Send(MouseFlag(up, 0)); Thread.Sleep(50); }
+        }
+        public static void Wheel(int clicks) { Send(MouseFlag(0x800, clicks * 120)); }
+
+        // keepGoing is checked before every character, so typing stops at once
+        // when the owner stops Pilot or another window comes to the front.
+        public static void TypeText(string text, bool softBreaks, Func<bool> keepGoing)
+        {
+            foreach (char c in text.Replace("\r\n", "\n"))
+            {
+                if (!keepGoing()) throw new PilotException("Typing stopped because another window came to the front.");
+                if (c == '\n') Press(softBreaks ? "Shift+Enter" : "Enter");
+                else if (c == '\t') Press("Tab");
+                else
+                {
+                    var d = new INPUT { type = 1 }; d.u.ki = new KEYBDINPUT { scan = c, flags = 4 };
+                    var u = new INPUT { type = 1 }; u.u.ki = new KEYBDINPUT { scan = c, flags = 6 };
+                    Send(d, u);
+                }
+                Thread.Sleep(text.Length > 400 ? 2 : 6);
+            }
+        }
+
+        static readonly Dictionary<string, ushort> Keys = new Dictionary<string, ushort> {
+            {"enter",0x0D},{"tab",9},{"esc",0x1B},{"space",0x20},{"backspace",8},{"delete",0x2E},{"insert",0x2D},{"home",0x24},{"end",0x23},
+            {"pageup",0x21},{"pagedown",0x22},{"left",0x25},{"up",0x26},{"right",0x27},{"down",0x28},{"ctrl",0x11},{"shift",0x10},{"alt",0x12},{"win",0x5B},
+            {"plus",0xBB},{"=",0xBB},{"minus",0xBD},{"-",0xBD},{"comma",0xBC},{"period",0xBE}
+        };
+        static readonly HashSet<ushort> Extended = new HashSet<ushort> { 0x2E, 0x2D, 0x24, 0x23, 0x21, 0x22, 0x25, 0x26, 0x27, 0x28, 0x5B };
+        static readonly Dictionary<string, string> Aliases = new Dictionary<string, string> {
+            {"control","ctrl"},{"windows","win"},{"return","enter"},{"del","delete"},{"escape","esc"},{"arrowleft","left"},{"arrowright","right"},{"arrowup","up"},{"arrowdown","down"}
+        };
+
+        public static List<string> SplitKeys(string combo)
+        {
+            var parts = new List<string>();
+            foreach (var p in (combo ?? "").Split('+'))
+            {
+                string k = p.Trim().Replace(" ", "").ToLowerInvariant(), a;
+                if (Aliases.TryGetValue(k, out a)) k = a;
+                if (k.Length > 0) parts.Add(k);
+            }
+            return parts;
+        }
+        static ushort Vk(string k)
+        {
+            ushort v; int f;
+            if (Keys.TryGetValue(k, out v)) return v;
+            if (k.Length == 1 && (char.IsDigit(k[0]) || (k[0] >= 'a' && k[0] <= 'z'))) return char.ToUpperInvariant(k[0]);
+            if (k.Length > 1 && k[0] == 'f' && int.TryParse(k.Substring(1), out f) && f >= 1 && f <= 12) return (ushort)(0x6F + f);
+            throw new PilotException("Unknown key: " + k + ". Use type for text.");
+        }
+        public static void Press(string combo)
+        {
+            var codes = new List<ushort>();
+            foreach (var k in SplitKeys(combo)) codes.Add(Vk(k));
+            if (codes.Count == 0) throw new PilotException("No key was given.");
+            var list = new List<INPUT>();
+            foreach (var c in codes) list.Add(KeyInput(c, Extended.Contains(c) ? 1u : 0u));
+            for (int i = codes.Count - 1; i >= 0; i--) list.Add(KeyInput(codes[i], (Extended.Contains(codes[i]) ? 1u : 0u) | 2u));
+            Send(list.ToArray());
+        }
+
+        // A picture of one window, even when another window covers it.
+        public static byte[] Picture(IntPtr h, int maxSide)
+        {
+            RECT r; GetWindowRect(h, out r);
+            int w = r.Right - r.Left, hh = r.Bottom - r.Top;
+            if (w < 2 || hh < 2) throw new PilotException("The window has no visible area.");
+            using (var full = new Bitmap(w, hh, PixelFormat.Format32bppRgb))
+            {
+                using (var g = Graphics.FromImage(full))
+                {
+                    IntPtr dc = g.GetHdc(); bool ok;
+                    try { ok = PrintWindow(h, dc, 2); }
+                    finally { g.ReleaseHdc(dc); }
+                    if (!ok) throw new PilotException("Windows could not capture this window.");
+                }
+                double s = Math.Min(1.0, (double)maxSide / Math.Max(w, hh));
+                using (var small = new Bitmap(full, Math.Max(1, (int)(w * s)), Math.Max(1, (int)(hh * s))))
+                using (var ms = new MemoryStream()) { small.Save(ms, ImageFormat.Jpeg); return ms.ToArray(); }
+            }
+        }
+    }
+}

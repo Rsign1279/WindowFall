@@ -14,9 +14,11 @@
 - **A new look.** One slate palette, six accent colors, larger text, readings as tiles, models and extensions as cards, and starter ideas on the home screen.
 - **A smooth cursor.** Four styles, any color, size, smoothness, snap to buttons, click ripple and trail, in **Settings → Cursor**. The tip is never delayed; only the halo glides. It turns itself off for touch, reduced motion and Windows contrast themes, and text fields keep the normal text cursor.
 - **Lighter on Windows.** Icons, meters and the mascot no longer animate when nothing is happening, and built-in wallpapers no longer blur the whole window live. With the Dashboard open and idle in Edge, the browser's GPU process went from about 31% to 3% of one CPU core (one PC, sample data, so expect different numbers on yours).
+- **Pilot, an agent for your Windows apps.** Tell your PC what to do in plain words, and it reads the screen, clicks, types and opens apps with a local model. It asks before risky steps and leaves passwords to you. It is a small separate app that works without the rest of the stack: see [Pilot](ods/pilot/README.md).
+- **Works next to Ollama.** Setup picks a free port when Ollama for Windows already uses 11434, instead of stopping.
 - **Windows PowerShell 5.1.** The Windows test that needed a newer PowerShell now runs on the version that ships with Windows, and the install command below installs this fork.
 
-Everything else, including the installer, services and Portal, is ODS.
+Everything else, including the services and Portal, is ODS.
 
 ## Try it without installing
 

@@ -1,0 +1,25 @@
+name: Windows Pilot
+
+on:
+  pull_request:
+    paths: ["ods/pilot/**", ".github/workflows/windows-pilot.yml"]
+  push:
+    branches: [main]
+    paths: ["ods/pilot/**", ".github/workflows/windows-pilot.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - name: Build the app
+        shell: powershell
+        run: .\ods\pilot\build.ps1
+      - name: Test the safety rules and window control
+        shell: powershell
+        run: .\ods\pilot\build.ps1 -Test

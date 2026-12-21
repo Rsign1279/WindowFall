@@ -118,6 +118,7 @@ function Reset-Scenario {
     $script:initProbes = @()
     $script:wslRegistrations = @([pscustomobject]@{ DistributionName='Ubuntu-24.04'; BasePath='C:\Users\maria\AppData\Local\wsl\{4c1b6a3e}' })
 }
+function Get-NetTCPConnection { return @() } # setup scenarios never depend on this PC's ports
 function Test-ODSPortalVirtualization { $script:calls.Add('virt-check'); return $script:virtualization }
 function Test-ODSSparkWindowsArm64 { $script:calls.Add('arm64-check'); return $script:arm64 }
 function Get-ODSPortalFreeSystemGB { return $script:freeGB }
@@ -714,5 +715,22 @@ try {
         try { $null = Read-ODSPortalExternalLlmKey (Join-Path $keyDir 'missing.key') } catch { $refused = $_.Exception.Message -match 'was not found' }
         Check $refused 'a missing key file is named'
     } finally { Remove-Item -LiteralPath $keyDir -Recurse -Force }
+    # Ollama for Windows holds the default model port.
+    Check ((Select-ODSPortalModelPort 'ollama' '' @(11434)) -eq '11435') 'ODS moves next to Ollama for Windows'
+    Check ((Select-ODSPortalModelPort 'ollama app' '' @(11434, 11435, 11436)) -eq '11437') 'a busy port is skipped'
+    Check ((Select-ODSPortalModelPort 'ollama' '11500' @(11434)) -eq '') 'a port the owner chose is kept'
+    Check ((Select-ODSPortalModelPort 'com.docker.backend' '' @(11434)) -eq '') 'a running ODS keeps its port'
+    & {
+        $savedPort = $env:OLLAMA_PORT; $env:OLLAMA_PORT = $null
+        function Get-NetTCPConnection { return @([pscustomobject]@{ LocalPort = 11434; OwningProcess = 7 }, [pscustomobject]@{ LocalPort = 3001; OwningProcess = 8 }) }
+        function Get-Process { return [pscustomobject]@{ ProcessName = 'ollama' } }
+        $runtimePort = ''
+        function Invoke-ODSPortalWsl([string[]]$Arguments) { return [pscustomobject]@{ Code = 0; Output = $runtimePort; Error = '' } }
+        try {
+            Check ((Get-ODSPortalModelPort 'Ubuntu-24.04' '') -eq '11435') 'a new installation gets a free port'
+            $runtimePort = '11434'
+            Check ((Get-ODSPortalModelPort 'Ubuntu-24.04' '') -eq '') 'an installed runtime keeps its saved port'
+        } finally { $env:OLLAMA_PORT = $savedPort }
+    }
     Write-Host "Passed $script:checks Windows Portal setup contracts."
 } finally { $env:OS=$originalOS }
