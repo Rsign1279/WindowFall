@@ -6,7 +6,7 @@ ecosystems move quickly. Treat each ref intentionally.
 ## ODS V3
 
 ODS V3 is no longer designated a pre-release.
-The historical source release documented here is `v3.0.0`,
+The latest published source release is `v3.0.0`, a historical snapshot
 originally published on GitHub as **ODS V3 Pre-Release**.
 It pins commit `bec0c42e7c9885a5aecd419a166a6a81e0d37236` on September 24, 2026.
 `v3.0.0` is a lightweight, unsigned Git tag. Since October 3, 2026 a repository

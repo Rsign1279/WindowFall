@@ -338,7 +338,15 @@ require_literal "$trust_doc" 'AUDITED_COMMIT_SHA/ods/get-ods.sh' "Immutable boot
 require_literal "$trust_doc" 'ods/main.sh' "Hosted main-channel guidance"
 require_literal "$trust_doc" 'verify-hosted-bootstrap.sh' "Hosted bootstrap deployment verification"
 require_literal "$REPO_ROOT/README.md" "\`$PUBLISHED_TAG\` is the latest published source release" "README published release"
-require_literal "$REPO_ROOT/README.md" "[![Release](https://img.shields.io/badge/release-$PUBLISHED_TAG-blue)](https://github.com/Osmantic/ODS/releases/tag/$PUBLISHED_TAG)" "README published-version badge and tag link"
+# RELEASE_CHANNELS.md omits the release badge while the tag is affected by the
+# advisory: the README shows the source version and its development source.
+SOURCE_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["release"]["version"])' "$ROOT_DIR/manifest.json")"
+require_literal "$REPO_ROOT/README.md" "[![Source version: $SOURCE_VERSION](https://img.shields.io/badge/source%20version-$SOURCE_VERSION-blue)](ods/manifest.json)" "README source-version badge"
+require_literal "$REPO_ROOT/README.md" "[![Install source: main](" "README development install-source badge"
+require_literal "$REPO_ROOT/README.md" "GHSA-vqpg-pvjj-4cmq" "README published-tag advisory"
+if grep -qF "badge/release-$PUBLISHED_TAG" "$REPO_ROOT/README.md"; then
+    fail "README must not advertise the advisory-affected $PUBLISHED_TAG with a release badge"
+fi
 require_literal "$release_doc" "latest published source release is \`$PUBLISHED_TAG\`" "Release channel published release"
 # The published tag is affected by a critical advisory whose fix is only on
 # main. Installation guidance must warn against pinning it, never recommend it.

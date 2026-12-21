@@ -50,7 +50,14 @@ service. The [model catalog](../config/model-library.json),
 [selector](../scripts/select-model.py) and
 [requirements phase](../installers/phases/04-requirements.sh) determine fit and
 installation checks. Weights, context/KV cache, runtime overhead, container
-images and selected services all consume resources.
+images and selected services all consume resources. As a starting point:
+
+| Resource | Practical minimum | Recommended | Notes |
+|---|---|---|---|
+| RAM | 8 GB | 16 GB | 8 GB runs only the smallest catalog models. The preflight recommends 16 GB for CPU-only hosts and GPUs with 4-11 GB, and more for larger tiers. |
+| Free disk | 30 GB | 50 GB | 30 GB is the preflight baseline for the same hosts and 50 GB for GPUs with 12-19 GB. Windows setup needs 40 GB. |
+
+The [disk and memory table](setup/HARDWARE-GUIDE.md#disk-and-memory) lists every tier.
 
 On unified-memory hosts, system RAM is shared with inference. Do not treat the
 host's full advertised RAM as dedicated VRAM. Consult the

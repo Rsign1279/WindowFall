@@ -1,5 +1,7 @@
 # ODS Architecture
 
+> Version 3.0.0 | Local-first AI stack deployed on user hardware
+
 ODS is a local-first, self-hosted AI stack with opt-in cloud and hybrid routes.
 The outer repository supplies installation entry points and CI; [`ods/`](ods/)
 contains the deployable product. This guide describes current main. Source

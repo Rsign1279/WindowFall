@@ -86,7 +86,7 @@ For a tour of how the parts fit together, read the [Friendly Guide](ods/docs/arc
 
 ## Get started
 
-> **Release status.** The commands below install `main`, an unsigned development branch that changes as fixes land. Its manifest reports version `3.0.0`, which is not a signed release. The historical `v3.0.0` tag is affected by [GHSA-vqpg-pvjj-4cmq](https://github.com/Osmantic/ODS/security/advisories/GHSA-vqpg-pvjj-4cmq) and is not recommended for deployment, and the [verified installer preview](ods/docs/VERIFIED_INSTALL_PREVIEW.md) has no qualified release yet. To inspect or pin what you install, see [Installer Trust](ods/docs/INSTALLER_TRUST.md) and [Release Channels](ods/docs/RELEASE_CHANNELS.md), and check the [security advisories](https://github.com/Osmantic/ODS/security/advisories) before choosing a ref. `ODS_REF` pins the payload checkout (branch, tag, or full commit SHA), but the hosted bootstrap script itself still comes from `main`.
+> **Release status.** The commands below install `main`, an unsigned development branch that changes as fixes land. Its manifest reports version `3.0.0`, which is not a signed release. `v3.0.0` is the latest published source release, but it is affected by [GHSA-vqpg-pvjj-4cmq](https://github.com/Osmantic/ODS/security/advisories/GHSA-vqpg-pvjj-4cmq) and is not recommended for deployment, and the [verified installer preview](ods/docs/VERIFIED_INSTALL_PREVIEW.md) has no qualified release yet. To inspect or pin what you install, see [Installer Trust](ods/docs/INSTALLER_TRUST.md) and [Release Channels](ods/docs/RELEASE_CHANNELS.md), and check the [security advisories](https://github.com/Osmantic/ODS/security/advisories) before choosing a ref. `ODS_REF` pins the payload checkout (branch, tag, or full commit SHA), but the hosted bootstrap script itself still comes from `main`.
 
 | Platform | Status | Notes |
 |---|---|---|
@@ -99,6 +99,11 @@ For a tour of how the parts fit together, read the [Friendly Guide](ods/docs/arc
 
 CI checks installer prerequisites in containers for common distributions, including Ubuntu, Debian, Fedora, Rocky, Arch, and openSUSE, but those checks are not full installs or GPU tests. The [Support Matrix](ods/docs/SUPPORT-MATRIX.md) and [Validation Matrix](ods/docs/releases/VALIDATION-MATRIX.md) show what has been tested on which distributions and hardware.
 
+Choose your system, copy the block, and run it in a normal terminal:
+
+- **Linux or macOS** installs the original ODS. On macOS, Docker must be installed and running first.
+- **Windows PowerShell** installs this fork and guides you through WSL2, Docker Desktop and Ubuntu.
+
 ### Linux or macOS
 
 ```bash
@@ -106,6 +111,10 @@ curl -fsSL https://install.osmantic.com/ods.sh | bash
 ```
 
 ODS needs Docker and Compose. On supported Linux distributions the installer can install missing prerequisites, including Docker. On macOS you need Apple Silicon (M1 or newer) with Docker Desktop installed and running. Inference runs natively with Metal while the supporting services run in Docker. See the [macOS Quickstart](ods/docs/MACOS-QUICKSTART.md).
+
+The hosted endpoint proxies the current bootstrap from repository `main`.
+Reviewed merges reach it automatically after edge-cache refresh. `ODS_REF` selects a compatible repository checkout. See
+[Installer Trust](ods/docs/INSTALLER_TRUST.md) to inspect the script or pin an audited commit.
 
 ### Windows
 
@@ -247,8 +256,6 @@ Core supplies inference, model routing, the Dashboard and its API, and the chat 
 
 A separate library adds recipes such as Aider, AnythingLLM, and Flowise through Dashboard → Extensions. A library listing does not mean the app is qualified on every platform.
 
-<a id="hardware-auto-detection"></a>
-
 ## Hardware and model selection
 
 The installer detects your hardware, assigns a tier, and picks a model and context size from the versioned [model catalog](ods/config/model-library.json). The pick is a fit estimate rather than a fixed hardware-to-model mapping. The selector may lower the context or choose another model to fit your memory, and a model that fits is not guaranteed to be fast or to suit every app.
@@ -258,6 +265,44 @@ Fresh native Linux NVIDIA installs can use vLLM when a catalog model fits one su
 Hermes needs a 64K context. When memory cannot support that, the installer picks another model if it is allowed to, or keeps the context that fits and reports ODS Talk as unavailable.
 
 Intel Arc support is experimental. Detection recognizes only some A-series cards, so pass `--tier ARC_LITE` or `--tier ARC` if yours is missed, and expect to prepare the SYCL image yourself. AMD discrete GPUs are detected but not yet validated. See the [Intel Arc guide](ods/docs/INTEL-ARC-GUIDE.md) and the [Support Matrix](ods/docs/SUPPORT-MATRIX.md).
+
+### Hardware Auto-Detection
+
+The tables below are what the catalog selector picks today for common hardware with the default profile and a 64K context floor (`python ods/scripts/select-model.py --profile qwen --installable-only --min-context 65536 …`). Exact picks can differ with detected VRAM/RAM, host architecture and existing downloads. Measure throughput on your own machine after the first launch.
+
+#### NVIDIA
+
+| Memory | Default pick | Context | Example hardware |
+|--------|--------------|---------|------------------|
+| 8–16 GB VRAM | Qwen3.5 9B (Q4_K_M) | 64K | RTX 4060, RTX 3060 12GB, RTX 4070-class |
+| 24–32 GB VRAM | Qwen3.5 27B (Q4_K_M) | 64K | RTX 4090, RTX 5090 |
+| 48 GB VRAM | Qwen3.6 35B-A3B (UD-Q4_K_M) | 128K | RTX 6000 Ada, L40S |
+| 96 GB+ VRAM (x86_64) | Qwen3 Coder Next (Q4_K_M) | 128K | RTX PRO 6000, multi-GPU |
+| 128 GB unified (arm64) | Qwen3.6 35B-A3B (UD-Q4_K_M) | 128K | DGX Spark / GB10 |
+
+#### AMD Strix Halo (Unified Memory)
+
+| Memory | Default pick | Context | Hardware |
+|--------|--------------|---------|----------|
+| 64–128 GB unified | Qwen3.6 35B-A3B (UD-Q4_K_M) | 128K | Ryzen AI MAX+ 395 |
+
+The selector routes unified-memory hosts away from Qwen3 Coder Next because of documented correctness issues on those backends.
+
+#### Apple Silicon (Unified Memory, Metal)
+
+| Memory | Default pick | Context | Example hardware |
+|--------|--------------|---------|------------------|
+| 8 GB | NVIDIA Nemotron3 Nano 4B (Q4_K_M) | 64K | M1/M2 base |
+| 16–36 GB | Qwen3.5 9B (Q4_K_M) | 64K | M4 Mac mini, M3 Pro |
+| 48 GB+ | Qwen3.6 35B-A3B (UD-Q4_K_M) | 128K | M4 Pro/Max, Mac Studio |
+
+#### CPU only
+
+| System RAM | Default pick | Context |
+|------------|--------------|---------|
+| 8–12 GB | Qwen3.5 2B (Q4_K_M) | 64K |
+| 16–20 GB | Qwen3.5 4B (Q4_K_M) | 64K |
+| 24 GB+ | Qwen3.5 9B (Q4_K_M) | 64K |
 
 ### Bootstrap mode
 

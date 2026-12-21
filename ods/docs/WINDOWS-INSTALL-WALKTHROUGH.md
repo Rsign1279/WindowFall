@@ -48,6 +48,27 @@ Fresh installs select Portal and disable Hermes; reruns preserve an added Hermes
 selection. Model selection uses the catalog and measured hardware. Download and
 startup time depend on selected assets and bandwidth.
 
+### Legacy native installer
+
+Only for maintaining an existing native Windows installation. New installations
+must use the quickstart block above, and nothing here migrates a native
+installation to Ubuntu. Read the
+[legacy guidance](WINDOWS-TROUBLESHOOTING-GUIDE.md#existing-native-windows-installations)
+and back up first.
+
+```powershell
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$odsSrc = Join-Path $env:TEMP ("ods-install-" + [guid]::NewGuid().ToString("N"))
+$odsZip = Join-Path $odsSrc "ods-main.zip"
+New-Item -ItemType Directory -Path $odsSrc | Out-Null
+Invoke-WebRequest -UseBasicParsing "https://github.com/Rsign1279/WindowFall/archive/refs/heads/main.zip" -OutFile $odsZip
+Expand-Archive -LiteralPath $odsZip -DestinationPath $odsSrc -Force
+cd (Join-Path $odsSrc "WindowFall-main")
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\ods\installers\windows\install-windows.ps1
+```
+
 ### Important: repo checkout vs runtime directory
 
 The extracted Windows source is a bootstrap checkout. The running ODS directory

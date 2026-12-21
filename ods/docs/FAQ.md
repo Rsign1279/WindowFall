@@ -75,6 +75,18 @@ and the platform quickstarts for placement and lifecycle constraints.
 
 ## Installation and operations
 
+### How do I install on Linux or macOS?
+
+```bash
+curl -fsSL https://install.osmantic.com/ods.sh | bash
+```
+
+This installs the original ODS, not the WindowFall fork.
+The hosted endpoint proxies the current bootstrap from repository `main`.
+Reviewed merges reach it automatically after edge-cache refresh. `ODS_REF` selects a compatible repository checkout. See
+[Installer Trust](INSTALLER_TRUST.md) to inspect the script or install an
+audited commit manually.
+
 ### How do I install on Windows?
 
 Paste this block into a normal PowerShell window. The
