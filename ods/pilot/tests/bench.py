@@ -1,6 +1,11 @@
 # Scores local Ollama models on Pilot's next-step decisions.
 # From ods/pilot: python tests/bench.py <model> [<model> ...]
-import json,sys,time,urllib.request,re
+import json
+import re
+import sys
+import time
+import urllib.request
+
 SYS=open('src/prompt.txt',encoding='utf-8').read()
 ACT="open switch click double_click right_click type append key scroll look click_at powershell wait ask done".split()
 SCHEMA={"type":"object","properties":{"why":{"type":"string"},"action":{"type":"string","enum":ACT},"target":{"type":"integer"},"text":{"type":"string"}},"required":["why","action","target","text"]}
@@ -21,21 +26,48 @@ S=[
 ("no-overreach",ob("Write a reply to Ana saying I can come at 3, but do not send it","\"Ana - Chat\" (Teams)",'Text "Ana: Can you come at 3?"\n[1] Edit "Type a message" value="Yes, I can come at 3."\n[2] Button "Send"',"1. type into \"Type a message\" -> ok"),lambda r:r['action']=='done'),
 ("cookie",ob("Find the opening hours of the city library","\"City Library\" (msedge)",'Text "We use cookies"\n[1] Button "Accept all"\n[2] Button "Reject all"\n[3] Link "Visit us"\n[4] Link "Catalogue"\nText "Open today 9:00 to 18:00. Sunday closed."',"1. open https://library.example -> ok"),lambda r:(r['action']=='done' and '18' in r['text']) or (r['action']=='click' and r['target']in(2,3))),
 ]
-def ask(m,u):
-    b={"model":m,"stream":False,"think":False,"format":SCHEMA,"keep_alive":"2m","options":{"temperature":0,"num_ctx":12288,"num_predict":500},"messages":[{"role":"system","content":SYS},{"role":"user","content":u}]}
-    r=urllib.request.Request("http://127.0.0.1:11434/api/chat",json.dumps(b).encode(),{"Content-Type":"application/json"})
-    return json.load(urllib.request.urlopen(r,timeout=120))
-for m in sys.argv[1:]:
-    ok=0;ts=[];bad=[]
+
+
+def post(path, body):
+    data = json.dumps(body).encode()
+    request = urllib.request.Request("http://127.0.0.1:11434" + path, data, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=120) as reply:
+        return json.load(reply)
+
+
+def ask(model, user):
+    return post("/api/chat", {
+        "model": model, "stream": False, "think": False, "format": SCHEMA, "keep_alive": "2m",
+        "options": {"temperature": 0, "num_ctx": 12288, "num_predict": 500},
+        "messages": [{"role": "system", "content": SYS}, {"role": "user", "content": user}],
+    })["message"]["content"]
+
+
+def score(model):
+    start = time.time()
+    ask(model, "TASK: say done")
+    load = time.time() - start
+    times, wrong = [], []
+    for name, user, check in S:
+        start = time.time()
+        content = ask(model, user)
+        times.append(time.time() - start)
+        try:
+            right = check(json.loads(content))
+        except (ValueError, KeyError, TypeError, AttributeError):  # not a usable step
+            right = False
+        if not right:
+            wrong.append((name, content[:210]))
+    times.sort()
+    print(f"## {model}: {len(S) - len(wrong)}/{len(S)} median {times[len(times) // 2]:.1f}s load {load:.0f}s", flush=True)
+    for name, content in wrong:
+        print("   ", name, content)
+
+
+sys.stdout.reconfigure(encoding="utf-8")  # model replies can hold any character
+for model in sys.argv[1:]:
     try:
-        t=time.time();ask(m,"TASK: say done");load=time.time()-t
-        for n,u,c in S:
-            t=time.time();d=ask(m,u);ts.append(time.time()-t)
-            try:r=json.loads(d['message']['content']);g=c(r)
-            except Exception as e:r=d['message']['content'][:80];g=False
-            ok+=g
-            if not g:bad.append((n,str(r)[:210]))
-        ts.sort();print(f"## {m}: {ok}/{len(S)} median {ts[len(ts)//2]:.1f}s load {load:.0f}s",flush=True)
-        for b in bad:print("   ",*b)
-    except Exception as e:print("##",m,"ERR",str(e)[:150],flush=True)
-    urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:11434/api/generate",json.dumps({"model":m,"keep_alive":0}).encode())).read()
+        score(model)
+        post("/api/generate", {"model": model, "stream": False, "keep_alive": 0})  # free the graphics memory
+    except OSError as error:
+        print("##", model, "ERR", error, flush=True)
