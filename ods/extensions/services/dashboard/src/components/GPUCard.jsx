@@ -40,10 +40,10 @@ export const GPUCard = memo(function GPUCard({ gpu }) {
   return (
     <div className="p-4 bg-zinc-900/50 border border-zinc-800 rounded-xl">
       {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <div>
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="min-w-0">
           <span className="text-xs font-mono text-indigo-400 uppercase">GPU {gpu.index}</span>
-          <p className="text-sm font-medium text-white leading-tight mt-0.5 truncate max-w-[180px]" title={gpu.name}>
+          <p className="text-sm font-medium text-white leading-tight mt-0.5 truncate" title={gpu.name}>
             {gpu.name.replace('NVIDIA ', '').replace('AMD ', '')}
           </p>
         </div>

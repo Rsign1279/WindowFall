@@ -42,7 +42,7 @@
   flex-direction:column;
   padding:18px 18px 18px 30px;
   border-radius:18px;
-  background:#131415;
+  background:var(--ink-2);
 }
 :root[data-theme="lemonade"] .ods-signin-ghost-shell,
 :root[data-theme="light"] .ods-signin-ghost-shell,
@@ -133,20 +133,20 @@
 }
 .ods-signin-submit:disabled { opacity:.28; cursor:default; }
 .ods-signin-submit:not(:disabled):hover { transform:translateX(1px); }
-.ods-signin-submit:focus-visible { outline:2px solid #999fa9; outline-offset:3px; }
+.ods-signin-submit:focus-visible { outline:2px solid var(--theme-focus); outline-offset:3px; }
 
 .ods-signin-message { margin:12px 2px 0; color:rgb(var(--theme-text-secondary)); line-height:1.5; }
 .ods-signin-help { margin-top:18px; color:rgb(var(--theme-text-secondary)); font-size:12px; }
 .ods-signin-help summary { cursor:pointer; }
 .ods-signin-help summary:focus-visible { outline:2px solid currentColor; outline-offset:4px; border-radius:4px; }
-.ods-signin-hint { margin:10px 0 0; color:rgb(var(--theme-text-secondary)); font-size:11.5px; line-height:1.6; }
+.ods-signin-hint { margin:10px 0 0; color:rgb(var(--theme-text-secondary)); font-size:12px; line-height:1.6; }
 .ods-signin-hint code {
   padding:1px 5px;
   border-radius:5px;
   background:rgb(var(--theme-text) / .07);
   color:rgb(var(--theme-text-secondary));
   font-family:'JetBrains Mono',monospace;
-  font-size:11px;
+  font-size:12px;
 }
 
 @keyframes ods-signin-rise {

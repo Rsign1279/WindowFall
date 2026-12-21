@@ -3,7 +3,7 @@
 .portal-mascot-settings p{color:rgb(var(--theme-text-muted));line-height:1.6;margin:8px 0 20px}
 .portal-mascot-setting{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 0;border-bottom:1px solid rgb(var(--theme-border))}
 .portal-mascot-setting strong{display:block;font-weight:500}.portal-mascot-setting small{display:block;color:rgb(var(--theme-text-muted));line-height:1.5;margin-top:5px;max-width:440px}
-.portal-mascot-setting input{width:17px;height:17px;flex-shrink:0;accent-color:#b7c5cf}
+.portal-mascot-setting input{width:17px;height:17px;flex-shrink:0;accent-color:var(--ink-11)}
 .portal-mascot-setting select{background:rgb(var(--theme-bg));color:inherit;border:1px solid rgb(var(--theme-border));border-radius:8px;padding:8px;max-width:135px}
 .portal-mascot-demo{display:flex;gap:20px;align-items:center;padding:26px 0 18px;min-height:150px}
 .portal-mascot-demo .pixel-pet-button>.portal-settings-character{width:100px;height:100px;flex-basis:100px}

@@ -6,4 +6,4 @@
 .portal-update-notice button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex-shrink:0;background:transparent;border:0;border-radius:6px;padding:7px;color:inherit;cursor:pointer}
 .portal-update-notice button:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
 .portal-update-notice button:focus-visible{outline:2px solid var(--theme-accent,#60a5fa);outline-offset:2px}
-@media(max-width:480px){.portal-update-notice{margin:8px 10px 0;gap:6px;padding:10px}.portal-update-notice>svg{display:none}.portal-update-review{font-size:11px}}
+@media(max-width:480px){.portal-update-notice{margin:8px 10px 0;gap:6px;padding:10px}.portal-update-notice>svg{display:none}.portal-update-review{font-size:12px}}

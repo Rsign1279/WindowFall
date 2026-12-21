@@ -636,17 +636,17 @@ function ModelSourceTabs({ value, onChange, installedCount, recommendedCount, co
   const activeStyles = {
     emerald: {
       borderColor: 'rgba(52, 211, 153, 0.48)',
-      background: '#1d1e1f',
+      background: 'var(--ink-4)',
       boxShadow: 'none',
     },
     purple: {
-      borderColor: '#777c85',
-      background: '#1d1e1f',
+      borderColor: 'rgb(var(--accent) / 0.6)',
+      background: 'var(--ink-4)',
       boxShadow: 'none',
     },
     amber: {
       borderColor: 'rgb(var(--theme-text-secondary) / 0.72)',
-      background: '#1d1e1f',
+      background: 'var(--ink-4)',
       boxShadow: 'none',
     },
   }
@@ -1814,7 +1814,7 @@ function ModelSpeedVisual({ model, speed, compact = false }) {
 
   const path = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
   const area = `${path} L 100 30 L 0 30 Z`
-  const stroke = '#aeb5c0'
+  const stroke = 'var(--ink-11)'
 
   return (
     <svg viewBox="0 0 100 30" className={sizeClass} aria-hidden="true">

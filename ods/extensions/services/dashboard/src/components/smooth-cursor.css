@@ -1,0 +1,31 @@
+/* The browser's cursor is hidden only while the drawn one is on screen, and
+   never over text fields, resize handles, embedded pages or native pickers. */
+:root[data-smooth-cursor] *:not(:is(
+  textarea,input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=range]),
+  iframe,video,object,embed,[contenteditable=true],[role=separator],[data-native-cursor])) { cursor:none!important; }
+
+.smooth-cursor {
+  position:fixed; inset:0 auto auto 0; z-index:2147483647; width:0; height:0; margin:0; padding:0; border:0;
+  overflow:visible; background:transparent; pointer-events:none; opacity:0; contain:layout style;
+  --cursor-rgb:rgb(var(--accent)); color:var(--cursor-rgb); transition:opacity var(--speed-fast) ease-out;
+}
+.smooth-cursor[data-color=white] { --cursor-rgb:var(--ink-12); }
+.smooth-cursor[data-color=custom] { --cursor-rgb:var(--cursor-custom); }
+.smooth-cursor[data-visible] { opacity:1; }
+.smooth-cursor[data-native] { opacity:0; }
+.smooth-cursor > *,.smooth-cursor-trail > i { position:fixed; left:0; top:0; will-change:transform; }
+.smooth-cursor-trail { inset:0; will-change:auto; }
+
+.smooth-cursor-arrow { display:block; width:calc(22px * var(--cursor-size)); height:calc(22px * var(--cursor-size)); margin:calc(-1.4px * var(--cursor-size)); filter:drop-shadow(0 2px 3px rgb(0 0 0 / .45)); }
+.smooth-cursor-arrow path { fill:currentColor; stroke:var(--ink-1); stroke-width:1.6; stroke-linejoin:round; }
+.smooth-cursor-dot { display:block; width:calc(8px * var(--cursor-size)); height:calc(8px * var(--cursor-size)); margin:calc(-4px * var(--cursor-size)); border-radius:50%; background:currentColor; box-shadow:0 0 0 1.5px rgb(10 12 17 / .7); }
+
+.smooth-cursor-halo { box-sizing:border-box; border:1.5px solid color-mix(in srgb,currentColor 55%,transparent); background:color-mix(in srgb,currentColor 7%,transparent); transition:background-color var(--speed) ease-out,border-color var(--speed) ease-out; }
+.smooth-cursor[data-over-control] .smooth-cursor-halo { border-color:color-mix(in srgb,currentColor 85%,transparent); background:color-mix(in srgb,currentColor 8%,transparent); }
+.smooth-cursor[data-style=light] .smooth-cursor-halo { border-color:transparent; background:transparent; }
+.smooth-cursor[data-style=light] .smooth-cursor-halo::before { content:''; position:absolute; left:50%; top:50%; width:calc(300px * var(--cursor-size)); aspect-ratio:1; translate:-50% -50%; border-radius:50%; background:radial-gradient(closest-side,color-mix(in srgb,currentColor 20%,transparent),color-mix(in srgb,currentColor 7%,transparent) 45%,transparent); }
+.smooth-cursor[data-style=light][data-over-control] .smooth-cursor-halo { border-color:color-mix(in srgb,currentColor 70%,transparent); }
+
+.smooth-cursor-trail > i { width:calc((9px - var(--step) * 1px) * var(--cursor-size)); aspect-ratio:1; margin:calc((9px - var(--step) * 1px) * var(--cursor-size) / -2); border-radius:50%; background:currentColor; opacity:calc(.42 - var(--step) * .055); }
+.smooth-cursor > .smooth-cursor-ripple { width:calc(34px * var(--cursor-size)); aspect-ratio:1; border:2px solid currentColor; border-radius:50%; animation:smooth-cursor-ripple .42s var(--ease-out) forwards; }
+@keyframes smooth-cursor-ripple { from { opacity:.75; transform:translate(-50%,-50%) scale(.35); } to { opacity:0; transform:translate(-50%,-50%) scale(1.7); } }

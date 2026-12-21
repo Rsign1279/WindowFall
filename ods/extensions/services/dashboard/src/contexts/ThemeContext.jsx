@@ -73,9 +73,14 @@ export function ThemeProvider({ children }) {
       root.setAttribute('data-wallpaper', theme)
       root.setAttribute('data-wallpaper-kind', wallpaper.kind === 'video' ? 'video' : 'image')
       root.style.setProperty('--workspace-wallpaper', `url("${wallpaper.image}")`)
+      root.toggleAttribute('data-wallpaper-soft', Boolean(wallpaper.soft))
+      if (wallpaper.soft) root.style.setProperty('--workspace-wallpaper-soft', `url("${wallpaper.soft}")`)
+      else root.style.removeProperty('--workspace-wallpaper-soft')
     } else {
       root.removeAttribute('data-wallpaper')
       root.removeAttribute('data-wallpaper-kind')
+      root.removeAttribute('data-wallpaper-soft')
+      root.style.removeProperty('--workspace-wallpaper-soft')
       root.style.removeProperty('--workspace-wallpaper')
     }
     try { localStorage.setItem(STORAGE_KEY, theme) } catch { /* Session-only theme. */ }

@@ -4,7 +4,7 @@
 .portal-task-list-symbol { display:inline-flex; flex-shrink:0; align-items:center; color:rgb(var(--theme-text-muted)); }
 .portal-task-plan[data-status=completed] .portal-task-list-symbol { color:var(--portal-plan-complete,#65bda0); }
 .portal-task-list-title { font-weight:500; }
-.portal-task-list-count { margin-left:auto; color:rgb(var(--theme-text-muted)); font-variant-numeric:tabular-nums; font-size:11px; }
+.portal-task-list-count { margin-left:auto; color:rgb(var(--theme-text-muted)); font-variant-numeric:tabular-nums; font-size:12px; }
 .portal-task-list-chevron { flex-shrink:0; color:rgb(var(--theme-text-muted)); transition:transform .18s ease; }
 .portal-task-list-toggle[aria-expanded=false] .portal-task-list-chevron { transform:rotate(-90deg); }
 .portal-task-list-toggle:hover { color:rgb(var(--theme-text)); }
@@ -13,7 +13,7 @@
 .portal-task-list-progress { stroke-linecap:round; transition:stroke-dasharray .3s ease; }
 .portal-task-list-description { margin:5px 0 8px 25px; }
 .portal-task-list-description p { margin:0; overflow-wrap:anywhere; color:rgb(var(--theme-text-secondary)); }
-.portal-task-list-state { display:block; margin-top:2px; color:rgb(var(--theme-text-muted)); font-size:10px; }
+.portal-task-list-state { display:block; margin-top:2px; color:rgb(var(--theme-text-muted)); font-size:11px; }
 .portal-task-list { list-style:none; margin:0; padding:0; }
 .portal-task-list li { display:flex; align-items:flex-start; gap:9px; min-width:0; padding:6px 0; color:rgb(var(--theme-text-muted)); }
 .portal-task-list-icon { flex-shrink:0; margin-top:1px; }
@@ -25,8 +25,8 @@
 .portal-task-list-item-state { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 .portal-task-list-empty { margin:6px 0 10px 25px; color:rgb(var(--theme-text-muted)); }
 .portal-task-list-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:8px; }
-.portal-task-list-footer small { color:rgb(var(--theme-text-muted)); font-size:10px; }
-.portal-task-list-footer button { padding:3px 0; border:0; background:transparent; color:rgb(var(--theme-text-secondary)); font-size:11px; text-decoration:underline; text-underline-offset:3px; }
+.portal-task-list-footer small { color:rgb(var(--theme-text-muted)); font-size:11px; }
+.portal-task-list-footer button { padding:3px 0; border:0; background:transparent; color:rgb(var(--theme-text-secondary)); font-size:12px; text-decoration:underline; text-underline-offset:3px; }
 .portal-task-list-footer button:hover { color:rgb(var(--theme-text)); }
 .portal-task-list-footer button:disabled { opacity:.45; cursor:not-allowed; }
 .portal-task-plan button:focus-visible { outline:2px solid rgb(var(--theme-text-muted)); outline-offset:3px; border-radius:3px; }

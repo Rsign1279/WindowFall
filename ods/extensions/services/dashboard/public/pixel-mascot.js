@@ -151,6 +151,8 @@
   let mutations;
   let reducedMotion;
   let pruneQueued = false;
+  let lastActivity = 0;
+  const REST_AFTER = 10000;
   const svgNS = "http://www.w3.org/2000/svg";
   const rounded = (n) => Number(n.toFixed(4));
 
@@ -205,6 +207,8 @@
     if (record.static || reducedMotion?.matches || !record.visible || !record.element.isConnected) return false;
     if (now < record.interactionUntil) return true;
     if (record.brand || record.settled) return false;
+    // Nobody is at the PC: stop drawing, so an open tab costs no GPU time.
+    if (['idle', 'sleeping'].includes(record.state) && now - Math.max(lastActivity, record.started) >= REST_AFTER) return false;
     // Blocked and done have a finite acknowledgement; all other states breathe.
     return !["done", "blocked"].includes(record.state) || now - record.started < 4000;
   }
@@ -318,6 +322,8 @@
       if (!doc.hidden) for (const record of records.values()) if (record.visible) { settleExpired(record); settleInteraction(record); }
       requestFrame();
     });
+    const wake = () => { lastActivity = clock(); requestFrame(); };
+    for (const name of ["pointermove", "pointerdown", "keydown"]) doc.addEventListener(name, wake, { passive: true });
     doc.addEventListener("pointermove", (event) => {
       if (event.pointerType === "touch" || doc.hidden || reducedMotion?.matches) return;
       for (const record of records.values()) {

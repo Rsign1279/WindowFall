@@ -43,10 +43,10 @@ function Sparkline({ values, timestamps, color, height = 48, width = '100%' }) {
 }
 
 const METRICS = [
-  { key: 'utilization', label: 'Utilization %', color: '#818cf8', max: 100 },
-  { key: 'memory_percent', label: 'VRAM %', color: '#34d399', max: 100 },
-  { key: 'temperature', label: 'Temp °C', color: '#fb923c', max: null },
-  { key: 'power_w', label: 'Power W', color: '#a78bfa', max: null },
+  { key: 'utilization', label: 'Utilization %', color: 'rgb(var(--accent))', max: 100 },
+  { key: 'memory_percent', label: 'VRAM %', color: 'rgb(var(--accent))', max: 100 },
+  { key: 'temperature', label: 'Temp °C', color: 'rgb(var(--accent))', max: null },
+  { key: 'power_w', label: 'Power W', color: 'rgb(var(--accent))', max: null },
 ]
 
 // history shape: { timestamps: [...], gpus: { "0": { utilization: [], memory_percent: [], temperature: [], power_w: [] }, ... } }

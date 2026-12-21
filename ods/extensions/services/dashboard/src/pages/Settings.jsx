@@ -30,6 +30,8 @@ import AssistantIdentitySettings from '../components/settings/AssistantIdentityS
 import { useTheme } from '../contexts/ThemeContext'
 import { WALLPAPERS } from '../lib/wallpapers'
 import CustomWallpaperPicker from '../components/CustomWallpaperPicker'
+import AccentPicker from '../components/settings/AccentPicker'
+import '../components/settings/cursor-settings.css'
 import '../wallpaper-themes.css'
 import { dashboardHost, serviceUrl } from '../lib/serviceUrls'
 import { openWithFreshSession, opensWithOdsSession } from '../lib/odsSession'
@@ -553,10 +555,15 @@ function SystemIdentityCard({ version, className = '' }) {
 
 function AppearanceCard({ theme, themes, labels, onThemeChange, className = '', showHeading = true }) {
   const {wallpapers = WALLPAPERS} = useTheme()
+  const previewFor = id => {
+    const wallpaper = wallpapers.find(item => item.id === id)
+    return wallpaper?.preview || wallpaper?.image
+  }
   return (
     <PremiumCard className={`p-5 lg:p-6 ${className}`}>
       {showHeading && <CardIntro icon={Palette} title="Appearance" description="Portal’s minimal interface is shared across ODS." />}
-      <div className="wallpaper-intro"><h3>Make it yours</h3><p>Portal by default. A different atmosphere when you want it.</p></div>
+      <div className="wallpaper-intro"><h3>Make it yours</h3><p>Pick an accent, then a backdrop if you want one.</p></div>
+      <AccentPicker />
       <div className="wallpaper-gallery" aria-label="Workspace themes">
         {themes.map(themeId => (
           <button
@@ -568,7 +575,7 @@ function AppearanceCard({ theme, themes, labels, onThemeChange, className = '', 
             className="wallpaper-choice"
           >
             <span className="wallpaper-thumbnail">
-              {wallpapers.find(item => item.id === themeId)?.image && <img src={wallpapers.find(item => item.id === themeId).image} alt="" loading="lazy"/>}
+              {previewFor(themeId) && <img src={previewFor(themeId)} alt="" loading="lazy" decoding="async"/>}
               <span className="wallpaper-mini-sidebar"><i/><i/><i/></span><span className="wallpaper-mini-chat"><i/><i/></span>
               {theme === themeId && <span className="wallpaper-check" aria-hidden="true">✓</span>}
             </span>

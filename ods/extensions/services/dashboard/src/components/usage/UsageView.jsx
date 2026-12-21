@@ -26,7 +26,7 @@ const costLabel = row => {
 const metadataValue = value => value || 'unknown'
 const requestCountAvailable = (row, source) => row.requests != null && Number.isFinite(Number(row.requests)) && (Number(row.requests)>0 || source?.local_runtime?.request_count_available!==false)
 const requestLabel = (row, source) => requestCountAvailable(row,source) ? integer(row.requests) : '—'
-const seriesInfo = {input:{field:'input_tokens',label:'Input',color:'#dce1e5'},output:{field:'output_tokens',label:'Output',color:'#909ba8'},cache:{label:'Cache',color:'#66717d'}}
+const seriesInfo = {input:{field:'input_tokens',label:'Input',color:'rgb(var(--accent))'},output:{field:'output_tokens',label:'Output',color:'var(--ink-11)'},cache:{label:'Cache',color:'var(--ink-9)'}}
 
 export function csvForRows(rows, telemetrySource) {
   const fields=['model','provider','service','input_tokens','output_tokens','cache_read_tokens','cache_write_tokens','requests','cost_usd','cost_source']
@@ -103,12 +103,12 @@ function Trend({label,data,keys,available,currency=false,gapDays=1}) {
   const y=value=>98-Number(value || 0)/(max || 1)*94
   return <section className="usage-trend" aria-label={label}>
     <header><h3>{label}</h3><span>{available ? fmt(max) : '—'} <small>max</small></span></header>
-    <div className="usage-line-legend">{keys.map(key=><span key={key}><i style={{background:seriesInfo[key]?.color || '#c5cbd2'}}/>{seriesInfo[key]?.label || (key==='cost' ? 'USD' : 'Requests')}</span>)}</div>
+    <div className="usage-line-legend">{keys.map(key=><span key={key}><i style={{background:seriesInfo[key]?.color || 'rgb(var(--accent))'}}/>{seriesInfo[key]?.label || (key==='cost' ? 'USD' : 'Requests')}</span>)}</div>
     {!available ? <div className="usage-chart-empty">No verified data for this period</div> : <>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={label}>
         {[4,51,98].map(value=><line key={value} x1="1" x2="99" y1={value} y2={value} className="usage-gridline" vectorEffect="non-scaling-stroke"/>)}
-        {keys.map(key=><g key={key}><path d={data.map((point,index)=>point[key]==null ? '' : `${index===0 || data[index-1][key]==null || new Date(point.date)-new Date(data[index-1].date)>86400000*gapDays ? 'M' : 'L'}${x(index)},${y(point[key])}`).join(' ')} fill="none" stroke={seriesInfo[key]?.color || '#c5cbd2'} strokeWidth="1.65" vectorEffect="non-scaling-stroke"/>{data.filter(point=>point[key]>0).map(point=><ellipse key={point.date} cx={x(data.indexOf(point))} cy={y(point[key])} rx=".6" ry="1.6" fill={seriesInfo[key]?.color || '#c5cbd2'}/>)}</g>)}
-        {active && <line x1={x(data.indexOf(active))} x2={x(data.indexOf(active))} y1="0" y2="100" stroke="#ffffff40" strokeDasharray="2 3" vectorEffect="non-scaling-stroke"/>}
+        {keys.map(key=><g key={key}><path d={data.map((point,index)=>point[key]==null ? '' : `${index===0 || data[index-1][key]==null || new Date(point.date)-new Date(data[index-1].date)>86400000*gapDays ? 'M' : 'L'}${x(index)},${y(point[key])}`).join(' ')} fill="none" stroke={seriesInfo[key]?.color || 'rgb(var(--accent))'} strokeWidth="1.65" vectorEffect="non-scaling-stroke"/>{data.filter(point=>point[key]>0).map(point=><ellipse key={point.date} cx={x(data.indexOf(point))} cy={y(point[key])} rx=".6" ry="1.6" fill={seriesInfo[key]?.color || 'rgb(var(--accent))'}/>)}</g>)}
+        {active && <line x1={x(data.indexOf(active))} x2={x(data.indexOf(active))} y1="0" y2="100" stroke="var(--ink-8)" strokeDasharray="2 3" vectorEffect="non-scaling-stroke"/>}
         {data.map((point,index)=><rect key={point.date} x={Math.max(0,x(index)-50/Math.max(data.length,1))} y="0" width={100/Math.max(data.length,1)} height="100" fill="transparent" tabIndex={0} role="button" aria-label={`${dayLabel(point.date)}: ${keys.map(key=>`${seriesInfo[key]?.label || key} ${valueLabel(point[key])}`).join(', ')}`} onMouseEnter={()=>setSelected(point.date)} onMouseLeave={()=>setSelected(null)} onFocus={()=>setSelected(point.date)} onBlur={()=>setSelected(null)}/>) }
       </svg>
       <div className="usage-chart-axis"><span>{data[0] ? dayLabel(data[0].date) : '—'}</span><span>{data.length ? dayLabel(data.at(-1).date) : '—'}</span></div>

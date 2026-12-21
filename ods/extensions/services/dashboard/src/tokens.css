@@ -1,0 +1,18 @@
+/* Design tokens. Components use these names and never raw colors.
+   ink: shell to text, darkest first. accent: light enough to carry ink text. */
+:root {
+  --ink-1:#0a0c11; --ink-2:#0f1218; --ink-3:#141821; --ink-4:#1a1f2a;
+  --ink-5:#222836; --ink-6:#2d3444; --ink-7:#3c4559; --ink-8:#566178;
+  --ink-9:#748099; --ink-10:#9aa5ba; --ink-11:#c4cbd9; --ink-12:#eef1f7;
+  --radius-sm:8px; --radius-md:12px; --radius-lg:16px; --radius-xl:22px;
+  --ease-out:cubic-bezier(.2,.8,.2,1); --speed-fast:140ms; --speed:220ms;
+  --shadow-raised:0 1px 0 rgb(255 255 255 / .04) inset,0 10px 30px -18px rgb(0 0 0 / .8);
+  --shadow-float:0 1px 0 rgb(255 255 255 / .06) inset,0 24px 60px -20px rgb(0 0 0 / .75);
+  --positive:#74dcbd; --negative:#ff8f8f; --caution:#f3c26c;
+}
+:root,:root[data-accent=sky] { --accent:143 192 255; --accent-hover:169 207 255; --accent-light:207 227 255; }
+:root[data-accent=violet] { --accent:184 168 255; --accent-hover:201 189 255; --accent-light:224 217 255; }
+:root[data-accent=mint] { --accent:116 220 189; --accent-hover:147 231 205; --accent-light:196 243 228; }
+:root[data-accent=amber] { --accent:243 194 108; --accent-hover:248 210 143; --accent-light:251 229 189; }
+:root[data-accent=rose] { --accent:255 159 178; --accent-hover:255 184 198; --accent-light:255 215 223; }
+:root[data-accent=graphite] { --accent:196 203 217; --accent-hover:214 220 231; --accent-light:230 234 242; }

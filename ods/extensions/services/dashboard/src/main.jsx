@@ -9,9 +9,13 @@ import {
   isStaleAssetError,
   recoverFromStaleAsset,
 } from './utils/staleAssetRecovery'
+import SmoothCursor from './components/SmoothCursor'
+import { applyAccent, accentPreference } from './lib/accent'
+import './tokens.css'
 import './index.css'
 import './pixel-workspace.css'
 import './wallpaper-themes.css'
+import './workspace-polish.css'
 
 const RECOVERY_CLEAR_DELAY_MS = 30_000
 
@@ -70,6 +74,9 @@ globalThis.addEventListener?.('vite:preloadError', (event) => {
   if (recoverFromStaleAsset(event.payload)) event.preventDefault()
 })
 
+applyAccent()
+accentPreference.subscribe(() => applyAccent())
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
@@ -81,5 +88,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         </BrowserRouter>
       </ThemeProvider>
     </ErrorBoundary>
+    <SmoothCursor />
   </React.StrictMode>
 )

@@ -27,6 +27,8 @@ now use Aurora Lake, Silver Fold and Dawn Clouds where needed.
 
 All file paths are relative to
 [the wallpaper directory](../extensions/services/dashboard/src/assets/wallpapers/).
+Its `previews/` and `soft/` folders hold resized and blurred WebP copies made
+from these same JPEG files, with no other source material.
 
 | File | Original concept | Dimensions | Distributed JPEG SHA-256 |
 | --- | --- | --- | --- |

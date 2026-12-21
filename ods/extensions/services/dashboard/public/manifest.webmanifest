@@ -6,9 +6,15 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0f0f13",
-  "background_color": "#0f0f13",
+  "theme_color": "#0a0c11",
+  "background_color": "#0a0c11",
   "categories": ["productivity", "utilities"],
+  "shortcuts": [
+    { "name": "Dashboard", "url": "/dashboard" },
+    { "name": "Models", "url": "/models" },
+    { "name": "Extensions", "url": "/extensions" },
+    { "name": "Settings", "url": "/settings" }
+  ],
   "icons": [
     {
       "src": "/osmantic-os-icon-192.png",

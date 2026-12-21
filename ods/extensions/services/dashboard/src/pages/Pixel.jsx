@@ -47,6 +47,7 @@ import useGithubExtensionRequest from '../hooks/useGithubExtensionRequest'
 import useExtensionProjectIntegration from '../hooks/useExtensionProjectIntegration'
 import { conversationProject } from '../lib/conversationProjects'
 import PortalStreamingText from '../components/PortalStreamingText'
+import PortalStarters from '../components/PortalStarters'
 import PortalResponseActions from '../components/PortalResponseActions'
 import PortalResponseError from '../components/PortalResponseError'
 import PortalTurnUndo from '../components/PortalTurnUndo'
@@ -2308,13 +2309,13 @@ export default function Pixel({ systemStatus = null }) {
         )}
         {status === 'available' && messages.length === 0 && (
           <div className="pixel-welcome mx-auto text-theme-text-muted">
+            <div className="portal-window-light" aria-hidden="true"><i/><i/><i/><i/></div>
             <div>
               <PixelMascot interactive activityKey={input} name={displayName} className="pixel-welcome-character" />
               <h2>What do you want to work on?</h2>
               <p className="pixel-welcome-description">Start a private task, explore an idea, or create something new.</p>
             </div>
-
-
+            <PortalStarters disabled={isDisabled} onChoose={text=>insertComposerText(text,{replace:inputEmpty})} />
           </div>
         )}
         {messages.map((message, index) => {

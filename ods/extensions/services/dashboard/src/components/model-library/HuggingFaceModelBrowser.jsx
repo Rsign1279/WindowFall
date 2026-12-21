@@ -411,7 +411,7 @@ export default function HuggingFaceModelBrowser({ gpu, downloadBusy, onImportSta
         <select
           value={sort}
           onChange={(event) => setSort(event.target.value)}
-          className="h-10 rounded-lg border border-white/[0.08] bg-[#0b0b12] px-3 text-xs text-theme-text-secondary outline-none focus:border-theme-border"
+          className="h-10 rounded-lg border border-white/[0.08] bg-[var(--ink-2)] px-3 text-xs text-theme-text-secondary outline-none focus:border-theme-border"
           aria-label="Sort Hugging Face models"
         >
           <option value="downloads">Most downloaded</option>
@@ -504,7 +504,7 @@ function RepositoryRow({ model, onInspect }) {
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={() => setAvatarFailed(true)}
-              className="absolute inset-0 h-full w-full bg-[#111118] object-cover"
+              className="absolute inset-0 h-full w-full bg-[var(--ink-3)] object-cover"
             />
           )}
         </div>
@@ -562,7 +562,7 @@ function ArtifactDialog({ model, details, loading, error, preflight, preflightLo
   }, [details, artifactFilter])
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={`Choose a GGUF from ${model.id}`}>
-      <div className="max-h-[88vh] w-full max-w-5xl overflow-hidden rounded-lg border border-white/[0.1] bg-[#090910] shadow-2xl">
+      <div className="max-h-[88vh] w-full max-w-5xl overflow-hidden rounded-lg border border-white/[0.1] bg-[var(--ink-2)] shadow-2xl">
         <header className="flex items-start justify-between gap-4 border-b border-white/[0.07] px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">

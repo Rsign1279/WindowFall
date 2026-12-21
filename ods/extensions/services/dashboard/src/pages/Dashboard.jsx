@@ -305,7 +305,7 @@ function LlmSwapPill({ llm }) {
 
   return (
     <span
-      className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[8px] font-semibold ${tone}`}
+      className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${tone}`}
       title={llm.swap_safe_reason || label}
     >
       <Icon size={9} />
@@ -1093,7 +1093,7 @@ const FeatureCard = memo(function FeatureCard({ icon: Icon, title, description, 
           </h3>
 
           {statusMeta[status] && (
-            <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-medium uppercase tracking-[0.12em] ${statusMeta[status].textClass}`}>
+            <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.12em] ${statusMeta[status].textClass}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${statusMeta[status].dotClass}`} />
               {statusMeta[status].label}
             </span>
@@ -1640,7 +1640,7 @@ const ServiceTableRow = memo(function ServiceTableRow({
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${status.dot}`} />
           <span className="truncate text-xs font-semibold text-theme-text">{service.name}</span>
           {service.hasSemantics && !service.required && (
-            <span className="shrink-0 rounded border border-theme-border bg-theme-bg/35 px-1.5 py-0.5 text-[8px] font-semibold uppercase text-theme-text-muted/70">
+            <span className="shrink-0 rounded border border-theme-border bg-theme-bg/35 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-theme-text-muted/70">
               Optional
             </span>
           )}

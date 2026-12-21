@@ -11,4 +11,4 @@
 .pixel-draft-preview pre { overflow:auto; padding:8px; border:1px solid rgb(var(--theme-border)); white-space:pre; }
 .pixel-draft-preview table { border-collapse:collapse; }
 .pixel-draft-preview :is(th,td) { padding:6px; border:1px solid rgb(var(--theme-border)); }
-.pixel-draft-preview .pixel-draft-note { color:rgb(var(--theme-text-muted)); font-size:10px; }
+.pixel-draft-preview .pixel-draft-note { color:rgb(var(--theme-text-muted)); font-size:11px; }
