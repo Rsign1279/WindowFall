@@ -90,6 +90,9 @@ def harness(tmp_path):
         shell = shutil.which('powershell.exe')
         if not shell:
             pytest.skip('Windows PowerShell 5.1 is required')
+        # Started from PowerShell 7, this process inherits its module path, whose
+        # Expand-Archive needs a newer .NET. Windows PowerShell rebuilds its own.
+        env = {name: value for name, value in env.items() if name.upper() != 'PSMODULEPATH'}
         wrapper = root / 'run-test.ps1'
         wrapper.write_text('''
 $ErrorActionPreference = 'Stop'
