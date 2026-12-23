@@ -68,14 +68,14 @@ namespace WindowFall.Pilot
             screen = Forms.Screen.FromPoint(new System.Drawing.Point(middle, r.Top + 30)); var a = screen.WorkingArea; low = false; middle -= a.Left;
             app.Settings.Place = middle < a.Width / 3 ? "left" : middle > a.Width * 2 / 3 ? "right" : "center"; app.Settings.Save(); Place();
         }
-        public void Place()
+        public void Place() // on the right it leaves room for the close button of a maximised window
         {
             var a = screen.WorkingArea; string p = app.Settings.Place; var host = Get<Grid>("Host");
             host.HorizontalAlignment = p == "left" ? HorizontalAlignment.Left : p == "right" ? HorizontalAlignment.Right : HorizontalAlignment.Center; host.VerticalAlignment = low ? VerticalAlignment.Bottom : VerticalAlignment.Top;
             for (int i = 0; i < 2; i++) // moving to a screen with another scale changes the size of the window, so its place is set again
             {
                 var m = PresentationSource.FromVisual(win) == null ? Matrix.Identity : PresentationSource.FromVisual(win).CompositionTarget.TransformToDevice; int w = (int)(win.Width * m.M11), h = (int)(win.Height * m.M22), edge = (int)(14 * m.M11);
-                Native.SetWindowPos(handle, new IntPtr(-1), p == "left" ? a.Left - edge : p == "right" ? a.Right - w + edge : a.Left + (a.Width - w) / 2, low ? a.Bottom - h : a.Top, 0, 0, 0x11);
+                Native.SetWindowPos(handle, new IntPtr(-1), p == "left" ? a.Left - edge : p == "right" ? a.Right - w + edge - (low ? 0 : (int)(146 * m.M11)) : a.Left + (a.Width - w) / 2, low ? a.Bottom - h : a.Top, 0, 0, 0x11);
             }
         }
         public void MoveAside() { low = !low; Place(); }
