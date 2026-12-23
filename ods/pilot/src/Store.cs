@@ -14,9 +14,9 @@ namespace WindowFall.Pilot
 
         public static readonly string[] TalkKeys = { "rightctrl", "rightshift", "f8", "off" };
 
-        public string Model = "sonnet", Color = "#FFB000", Theme = "system", Place = "center", Instructions = "", Talk = "rightctrl";
+        public string Model = "sonnet", Color = "#FFB000", Theme = "system", Place = "center", Instructions = "", Talk = "rightctrl", Microphone = ""; // Microphone: empty follows Windows
         public int Speed = 1; // 0 deliberate, 1 balanced, 2 fast
-        public bool Speak = true, OnlyByName, AskEveryStep, StartWithWindows;
+        public bool Speak = true, OnlyByName, AskEveryStep, StartWithWindows, KeepBar = true;
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WindowFall Pilot"); } }
         public static string FileIn(string name) { Directory.CreateDirectory(Folder); return Path.Combine(Folder, name); }
@@ -36,7 +36,7 @@ namespace WindowFall.Pilot
             if (s.Place != "left" && s.Place != "right") s.Place = d.Place;
             if (!TalkKeys.Contains(s.Talk)) s.Talk = d.Talk;
             if (s.Speed < 0 || s.Speed > 2) s.Speed = d.Speed;
-            s.Instructions = s.Instructions ?? "";
+            s.Instructions = s.Instructions ?? ""; s.Microphone = s.Microphone ?? "";
             return s;
         }
         public void Save() { File.WriteAllText(FileIn("settings.json"), new JavaScriptSerializer().Serialize(this)); }

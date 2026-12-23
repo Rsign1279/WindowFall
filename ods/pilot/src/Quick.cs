@@ -38,10 +38,13 @@ namespace WindowFall.Pilot
         }
         public static string SiteNamed(string name) { return Site(name, 1); }
 
+        // Pilot's name, also the way speech recognition may spell it.
+        const string Name = @"^((hey|hi|ok|okay)\b[,.]?\s+)?(pilot|pilots|pilate|pylot)\b[,.!:]?\s*";
+        public static bool Named(string t) { return Regex.IsMatch(t.TrimStart(), Name, Loose); }
         // The words after Pilot's name and politeness, without the full stop that dictation adds.
         public static string Bare(string text)
         {
-            string t = Regex.Replace(text.Trim(), @"^((hey|ok|okay) )?pilot\b[,.!:]?\s*", "", Loose);
+            string t = Regex.Replace(text.Trim(), Name, "", Loose);
             t = Regex.Replace(t, @"^(please|can you|could you|would you)\s+", "", Loose);
             return Regex.Replace(t, @"[\s,]*(please)?[.!?]*$", "", Loose).Trim();
         }

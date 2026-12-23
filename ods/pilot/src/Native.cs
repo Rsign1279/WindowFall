@@ -191,6 +191,13 @@ namespace WindowFall.Pilot
         [StructLayout(LayoutKind.Sequential)] struct GUITHREAD { public int size, flags; public IntPtr active, focus, capture, menu, move, caret; public RECT box; }
         [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREAD g);
         [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h, uint msg, IntPtr undo, string text, uint flags, uint ms, out IntPtr result);
+        [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref POINT p);
+        // Where the text cursor blinks, for apps that tell Windows.
+        public static bool Caret(out int x, out int y)
+        {
+            uint pid; x = y = 0; var g = new GUITHREAD { size = Marshal.SizeOf(typeof(GUITHREAD)) }; if (!GetGUIThreadInfo(GetWindowThreadProcessId(GetForegroundWindow(), out pid), ref g) || g.caret == IntPtr.Zero) return false;
+            var p = new POINT { X = g.box.Left, Y = (g.box.Top + g.box.Bottom) / 2 }; if (!ClientToScreen(g.caret, ref p)) return false; x = p.X; y = p.Y; return true;
+        }
         // Windows' own text boxes, Notepad's too, take text directly. Key presses can get lost there when they come fast.
         static bool Insert(string text, Func<bool> keepGoing)
         {
@@ -199,11 +206,12 @@ namespace WindowFall.Pilot
             string kind = Class(g.focus).ToLowerInvariant(); int style = GetWindowLong(g.focus, -16);
             if (!(kind == "edit" || kind.StartsWith("richedit") || kind.Contains(".edit.") || kind.Contains(".richedit")) || (style & 0x800) != 0) return false; // 0x800: read-only
             text = text.Replace("\r\n", "\n"); if ((style & 4) == 0 && text.IndexOfAny(new[] { '\n', '\t' }) >= 0) return false; // one line only: Enter and Tab must do what they do there
+            WaitUntilReady(g.focus, 3000); Thread.Sleep(70); // keys pressed just before, such as Ctrl+A, take another way and must arrive first
             foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"\S+\s*|\s+"))
             {
                 if (!keepGoing()) throw new PilotException("Typing stopped because another window came to the front.");
                 if (SendText(g.focus, 0xC2, new IntPtr(1), m.Value.Replace("\n", "\r\n"), 2, 5000, out r) == IntPtr.Zero) throw new PilotException("The app stopped answering while Pilot was typing.");
-                Thread.Sleep(text.Length > 400 ? 2 : 18); // word by word, so the owner can follow it
+                Thread.Sleep(text.Length > 400 ? 3 : 32); // word by word, so the owner can follow it
             }
             return true;
         }

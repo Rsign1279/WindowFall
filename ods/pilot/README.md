@@ -12,7 +12,7 @@ You need 64-bit Windows 10 or 11 and [Claude Code](https://claude.com/claude-cod
 powershell -ExecutionPolicy Bypass -File .\ods\pilot\install.ps1
 ```
 
-The installer builds the app from this source with the C# compiler that is part of Windows. It downloads nothing and needs no administrator rights. Add `-Uninstall` to remove everything.
+The installer builds the app from this source with the C# compiler that is part of Windows. The first time, it also downloads the speech engine and model (about 490 MB) from the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project on GitHub and checks each file. It needs no administrator rights. Add `-Uninstall` to remove everything.
 
 Open Pilot and choose **Sign in**. You sign in on Claude's own page, and Claude Code keeps the sign-in. Pilot never sees it.
 
@@ -24,13 +24,13 @@ Hold **right Ctrl** in any app, say what you want, and let go. Tap it twice for 
 - **Find files.** "What are my biggest downloads?" searches the disk itself, so the answer is exact. It reads only names, sizes and dates.
 - **Point with your mouse.** Say "this" or "here" with the pointer on something. "The window on the left" works too.
 - **Get an answer.** Pilot reads its answer aloud when you spoke to it.
-- **Watch.** Pilot has its own coloured cursor. Your mouse goes back where it was after every click.
+- **Watch.** A small bar stays on screen, above your other windows, and follows you to the monitor you use. While Pilot works it shows what Claude is thinking, the current step and the time. Pilot has its own coloured cursor, which glides to each spot and shows the words it types. Your mouse goes back where it was after every click.
 - **Take over.** Pilot waits while you use the mouse or keyboard, then continues.
 - **Change your mind.** Type or say something while it works, and it adjusts.
 - **Stop.** Press `Esc` twice, press Stop, or say "stop".
 - **Ask where something is.** Pilot can put a ring and a note on the screen instead of clicking.
 
-Drag the bar to the left, middle or right. Settings has the talk key, the Claude model, how fast Pilot moves, its colour, the theme, and standing instructions.
+Drag the bar to the left, middle or right. Settings has the talk key, the microphone, a switch that hides the bar when it is idle, the Claude model, how fast Pilot moves, its colour, the theme, and standing instructions.
 
 ## What it asks first
 
@@ -52,7 +52,7 @@ The rules judge a button by its name and app, so a harmless-looking button that 
 ## What leaves your PC
 
 - The names, text and sometimes a picture of the window Pilot works in go to Claude, under your Claude account's terms. Text in password fields is never read, but it can show in a picture if the app displays it.
-- Speech stays on your PC unless you turned on online speech recognition in Windows. Then your voice goes to Microsoft, and is understood much better.
+- Your voice stays on your PC. It is turned into text there, and is never saved. Only the text goes to Claude.
 - Your task history and settings stay in `%LOCALAPPDATA%\WindowFall Pilot`.
 
 Every task counts towards your Claude plan's limits. Haiku uses the least.
@@ -62,8 +62,15 @@ Every task counts towards your Claude plan's limits. Haiku uses the least.
 - It cannot control programs that run as administrator, or Windows permission prompts.
 - It handles one task at a time.
 - Hands-free hears everyone in the room. Turn on "only listen when I start with Pilot" in Settings if that is a problem. It ends after 15 quiet minutes and when you lock the PC.
-- Offline speech recognition in Windows is basic, and Windows' own language decides what it understands.
+- It understands English only. Speech recognition uses about 700 MB of memory while Pilot runs.
+- An app in exclusive full screen, such as some games, covers the bar.
 - Claude makes mistakes. Pilot reports what it saw and stops when it keeps going in circles.
+
+## Speech
+
+Speech recognition runs on the processor with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), NVIDIA's Parakeet Unified English 0.6B model ([NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)) and the Silero voice detector (MIT). They are downloaded by the installer and are not part of this repository.
+
+If the microphone Windows uses sends pure silence, for example because its mute button is on, Pilot listens to another one that hears you. You can also pick one in Settings.
 
 ## Develop
 

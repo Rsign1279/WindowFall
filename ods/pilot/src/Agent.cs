@@ -23,6 +23,7 @@ namespace WindowFall.Pilot
         List<string> Added();                  // what the owner said since the last call
         void MoveTo(int x, int y);             // glide Pilot's own cursor there and wait for it
         void Clicked();
+        void Typing(string text, int ms);      // show these words next to the cursor while they are typed
         void PointOut(Rect box, string note);
         void ClearPoint();
         void MakeRoom();                       // Pilot's own window covers the spot
@@ -264,7 +265,7 @@ namespace WindowFall.Pilot
             var w = snap.Active; if (w == null) throw new PilotException("no window is open.");
             if (!Native.Activate(w.Handle)) throw new PilotException("\"" + Desktop.Short(w.Title, 60) + "\" could not be brought to the front.");
             if (step.Action == "key") { Native.Press(step.Text); Thread.Sleep(90); return "ok"; }
-            if (AtCursor(step)) { string old = Desktop.FocusedText(); return Write(step.Text, c, w, ct, old != null && old.Trim().Length == 0, old ?? ""); }
+            if (AtCursor(step)) { int cx, cy; if (Native.Caret(out cx, out cy) || Middle(c.Focus, out cx, out cy)) host.MoveTo(cx, cy); string old = Desktop.FocusedText(); return Write(step.Text, c, w, ct, old != null && old.Trim().Length == 0, old ?? ""); }
             int x, y;
             if (step.Action == "click_at")
             {
@@ -289,6 +290,7 @@ namespace WindowFall.Pilot
             return Writes(step.Action) ? TypeInto(step, c, w, ct) : "ok";
         }
 
+        static bool Middle(Element e, out int x, out int y) { x = y = 0; if (e == null || e.Box.IsEmpty || e.Box.Width < 4) return false; x = (int)(e.Box.X + Math.Min(60, e.Box.Width / 2)); y = (int)(e.Box.Y + Math.Min(30, e.Box.Height / 2)); return true; }
         // The click must land in the window that was read, never in another app or in Pilot.
         void Aim(int x, int y, WindowInfo w)
         {
@@ -309,7 +311,7 @@ namespace WindowFall.Pilot
             Func<bool> go = delegate { ct.ThrowIfCancellationRequested(); return Native.Pid(Native.GetForegroundWindow()) == w.Pid; };
             // Digits already on the display would join the new sum: 11 then 23*19= gives 1123*19.
             if (Policy.IsWholeSum(text, c.Process)) { Native.Press("Esc"); Thread.Sleep(120); }
-            Native.TypeText(text, Policy.SoftBreaks(c.Process), go); bool right = Arrived(text);
+            host.Typing(text, text.Length * 9); Native.TypeText(text, Policy.SoftBreaks(c.Process), go); bool right = Arrived(text);
             if (!right && alone && c.Process != "CalculatorApp" && go())
             {
                 Native.Press("Ctrl+A"); Thread.Sleep(60); Native.TypeText(text, Policy.SoftBreaks(c.Process), go, true); right = Arrived(text);

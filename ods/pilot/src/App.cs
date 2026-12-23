@@ -88,22 +88,22 @@ namespace WindowFall.Pilot
     {
         const int HotShow = 1, HotStop = 2, OwnerPauseMs = 700;
         readonly Application app; readonly Forms.NotifyIcon tray; readonly HwndSource keys; readonly Claude claude; readonly Agent agent; readonly Ghost ghost; readonly Marker marker = new Marker();
-        public readonly Settings Settings; public readonly History History; public readonly Voice Voice = new Voice(); public readonly MainView Main; public readonly OverlayView Bar;
+        public readonly Settings Settings; public readonly History History; public readonly Voice Voice; public readonly MainView Main; public readonly OverlayView Bar;
         public TaskRecord Current; public bool Busy { get { return run != null; } } public bool Asking { get; private set; }
         CancellationTokenSource run; Owner owner; bool spoken, allowed, waitingForSignIn; string answer; Account account = new Account { Installed = true };
         readonly ManualResetEvent answered = new ManualResetEvent(false); readonly List<string> added = new List<string>();
 
         public Controller(Application a)
         {
-            app = a; Settings = Settings.Load(); History = History.Load(); Look.Apply(Settings); claude = new Claude(Settings); agent = new Agent(Settings, claude, this); ghost = new Ghost();
+            app = a; Settings = Settings.Load(); History = History.Load(); Look.Apply(Settings); Voice = new Voice(Settings.Microphone); claude = new Claude(Settings); agent = new Agent(Settings, claude, this); ghost = new Ghost();
             var icon = System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
             Bar = new OverlayView(this); Main = new MainView(this, Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions()));
 
             keys = new HwndSource(new HwndSourceParameters("Pilot keys") { WindowStyle = 0, ParentWindow = new IntPtr(-3) }); keys.AddHook(OnMessage);
             show = Claim(HotShow, "Space", "P", "W"); Claim(HotStop, "X", "Q", "S", "Z"); Main.Keys(show, Settings.Talk);
 
-            Voice.Partial += delegate(string t) { Later(delegate { if (talking) { partial = t; Bar.Partial((said + " " + t).Trim()); } else if (Main.HasKeyboard) Main.Partial(t); else Bar.Partial(t); }); };
-            Voice.Heard += delegate(string t) { Later(delegate { if (talking) { said = (said + " " + t).Trim(); partial = ""; Bar.Partial(said); return; } quietSince = DateTime.Now; if (Main.HasKeyboard) Main.Partial(""); else Bar.Partial(""); if (Voice.On) Heard(t, false); }); };
+            Voice.Partial += delegate(string t) { Later(delegate { if (!Voice.On) return; if (!talking && Busy && !Asking && Quick.Bare(t).Equals("stop", StringComparison.OrdinalIgnoreCase)) { Voice.Forget(); Bar.Partial(""); Stop(); return; } if (Main.HasKeyboard && !talking) Main.Partial(t); else Bar.Partial(t); }); };
+            Voice.Heard += delegate(string t) { Later(delegate { quietSince = DateTime.Now; if (Main.HasKeyboard) Main.Partial(""); else Bar.Partial(""); if (Voice.On) Heard(t, false); }); };
             Voice.Trouble += delegate(string t) { Later(delegate { Notice(t); }); }; Voice.Changed += delegate { Later(delegate { Bar.Refresh(); Main.Refresh(); }); };
 
             var menu = new Forms.ContextMenuStrip();
@@ -113,10 +113,11 @@ namespace WindowFall.Pilot
             tray = new Forms.NotifyIcon { Icon = icon, Text = "WindowFall Pilot", Visible = true, ContextMenuStrip = menu };
             tray.MouseClick += delegate(object o, Forms.MouseEventArgs e) { if (e.Button == Forms.MouseButtons.Left) Main.Open(); };
             talk = new TalkKey(Settings.Talk); talk.Down += delegate { Later(TalkDown); }; talk.Up += delegate { Later(TalkUp); }; talk.Cancel += delegate { Later(TalkCancel); };
-            talk.DoubleTap += delegate { Later(delegate { ToggleVoice(); if (Voice.On) Bar.Open(false); }); };
+            talk.DoubleTap += delegate { Later(delegate { ToggleVoice(); if (Voice.On) Bar.Open(false); else if (!Busy) Bar.RestIn(1); }); };
             SystemEvents.SessionSwitch += delegate(object o, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionLock) Later(delegate { Voice.Stop(); Stop(); }); };
             var quiet = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; quiet.Tick += delegate { if (Voice.On && !talking && !Busy && (DateTime.Now - quietSince).TotalMinutes > 15) Voice.Stop(); }; quiet.Start();
             SystemEvents.UserPreferenceChanged += delegate { Later(delegate { if (Settings.Theme == "system") Restyle(); }); };
+            claude.Saying = delegate(string t) { Later(delegate { if (Busy) Bar.Stream(t); }); }; Bar.Begin();
             Main.Account(new Account { Installed = true, SignedIn = true }, false); CheckAccount();
         }
 
@@ -158,7 +159,7 @@ namespace WindowFall.Pilot
         void Restyle() { Look.Apply(Settings); Main.Dress(); Bar.Refresh(); }
         public void SettingsChanged()
         {
-            Settings.Save(); talk.Name = Settings.Talk; Main.Keys(show, Settings.Talk); Restyle(); Bar.Place(); if (!Busy) { claude.Dispose(); Warm(); }
+            Settings.Save(); talk.Name = Settings.Talk; Voice.Mic.Choice = Settings.Microphone; Main.Keys(show, Settings.Talk); Restyle(); Bar.SettingChanged(); if (!Busy) { claude.Dispose(); Warm(); }
             using (var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
                 if (Settings.StartWithWindows) k.SetValue("WindowFall Pilot", "\"" + Assembly.GetExecutingAssembly().Location + "\" --hidden"); else k.DeleteValue("WindowFall Pilot", false);
         }
@@ -171,37 +172,39 @@ namespace WindowFall.Pilot
         void Notice(string text) { if (Main.Visible) MessageBox.Show(text, "Pilot"); else { Bar.Set(Face.Answer, text); Bar.Open(false); } }
 
         // ---- voice ----
-        public void ToggleVoice() { if (Voice.On) Voice.Stop(); else { Voice.Quiet(); quietSince = DateTime.Now; Voice.Start(); Warm(); CheckMicrophone(); } }
+        public void ToggleVoice() { if (Voice.On) Voice.Stop(); else { Voice.Quiet(); quietSince = DateTime.Now; Voice.Start(true); Warm(); CheckMicrophone(); } }
+        public string TalkHint { get { return Settings.Talk == "off" ? "Click to type" : "Hold " + (Settings.Talk == "rightctrl" ? "right Ctrl" : Settings.Talk == "rightshift" ? "right Shift" : "F8") + " and talk, or click to type"; } }
+        public void CursorOnTop() { ghost.Top(); }
 
         // Hold the key, talk, let go.
-        readonly TalkKey talk; readonly string show; bool talking, openedByTalk; string said = "", partial = ""; DateTime quietSince;
+        readonly TalkKey talk; readonly string show; bool talking, openedByTalk; DateTime quietSince;
         async void TalkDown()
         {
             if (Voice.On) return; // hands-free already listens
-            talking = true; said = partial = ""; Voice.Quiet(); Voice.Start(); Warm();
-            await Task.Delay(300); if (!talking) return; // it was a tap or a shortcut
+            talking = true; Voice.Quiet(); Voice.Start(false); Warm();
+            await Task.Delay(170); if (!talking) return; // it was a tap or a shortcut
             openedByTalk = !Bar.Shown; if (!Busy) Bar.Set(Face.Input, ""); Bar.Open(false); CheckMicrophone();
         }
         void TalkUp()
         {
             if (!talking) return;
-            Voice.Finish(delegate { Later(delegate
+            Voice.Finish(delegate(string t) { Later(delegate
             {
-                if (!talking) return; talking = false; string t = said.Length > 0 ? said : partial; Bar.Partial("");
-                if (t.Trim().Length > 0) Heard(t, true); else Bar.Hint(silent ? Silent : "I did not hear any words. Hold the key while you talk.");
+                if (!talking) return; talking = false; Bar.Partial("");
+                if (t.Trim().Length > 0) Heard(t, true); else { Bar.Hint(Voice.Mic.Silent ? Silent : "I did not hear any words. Hold the key while you talk."); if (!Busy) Bar.RestIn(4); }
             }); });
         }
         void TalkCancel() { if (!talking) return; talking = false; Voice.Stop(); Bar.Partial(""); if (openedByTalk && !Busy) Bar.Hide(); openedByTalk = false; }
         // A muted microphone sends pure silence. Without this, Pilot would seem to ignore the owner.
         async void CheckMicrophone()
         {
-            silent = true; for (int i = 0; i < 40; i++) { await Task.Delay(100); if (Voice.Level > 0) { silent = false; return; } if (!Voice.On) return; }
+            for (int i = 0; i < 30 && !Voice.Mic.Silent; i++) { await Task.Delay(100); if (!Voice.On) return; } if (!Voice.Mic.Silent) return;
             Bar.Hint(Silent); Main.Hint(Silent);
         }
-        const string Silent = "Your microphone is silent. Is it muted?"; bool silent;
+        const string Silent = "Your microphone is silent. Is it muted?";
         void Heard(string t, bool byKey)
         {
-            string plain = Quick.Bare(t).ToLowerInvariant(); bool named = t.TrimStart().StartsWith("pilot", StringComparison.OrdinalIgnoreCase) || t.TrimStart().StartsWith("hey pilot", StringComparison.OrdinalIgnoreCase);
+            string plain = Quick.Bare(t).ToLowerInvariant(); bool named = Quick.Named(t);
             if (plain == "stop listening") { Voice.Stop(); return; }
             if (plain == "stop" || plain == "stop it" || plain == "cancel" || plain == "never mind") { if (Busy) Stop(); else Voice.Stop(); return; }
             if (plain.Length == 0 || (Settings.OnlyByName && !byKey && !named)) return;
@@ -219,7 +222,7 @@ namespace WindowFall.Pilot
             Voice.Quiet(); spoken = byVoice; marker.Clear(); lock (added) added.Clear();
             if (Current == null) { Current = new TaskRecord { Title = text.Length > 80 ? text.Substring(0, 80) : text, Started = DateTime.Now }; History.Tasks.Insert(0, Current); }
             doing = "Working"; run = new CancellationTokenSource(); var ct = run.Token; Note("you", text); Main.Select(Current); Main.Refresh();
-            Main.Hide(); Bar.Set(Face.Working, Quick.Parse(text) == null ? "Looking at your screen" : "On it"); Bar.Open(false);
+            Main.Hide(); Bar.Started(); Bar.Set(Face.Working, Quick.Parse(text) == null ? "Looking at your screen" : "On it"); Bar.Open(false);
             string result, kind = "answer";
             try { owner = new Owner(delegate { Later(Stop); }); ghost.Show(); result = await Task.Run(delegate { return agent.Run(text, ct); }); }
             catch (OperationCanceledException) { result = "Stopped."; kind = "stopped"; }
@@ -231,15 +234,15 @@ namespace WindowFall.Pilot
                 result = "Something went wrong: " + e.Message + " Details are in " + Settings.FileIn("errors.log"); kind = "problem";
             }
             if (owner != null) owner.Dispose(); owner = null; ghost.Hide(); run.Dispose(); run = null; Asking = approving = false;
-            Note(kind, result); History.Save(); Bar.Set(Face.Answer, result); Bar.Open(false); Main.Refresh();
-            if (kind == "answer" && agent.WasQuick) { var record = Current; await Task.Delay(1800); if (!Busy && !Voice.On && !Bar.HasKeyboard && Current == record) Bar.Hide(); return; } // nothing to read, so it leaves by itself
+            Note(kind, result); History.Save(); Bar.Set(Face.Answer, result); Bar.Open(false); Main.Refresh(); Bar.RestIn(10 + result.Length / 14);
+            if (kind == "answer" && agent.WasQuick) { var record = Current; await Task.Delay(1500); if (!Busy && !Voice.On && !Bar.HasKeyboard && Current == record) Bar.Hide(); return; } // nothing to read, so it leaves by itself
             if (kind != "stopped" && spoken && Settings.Speak) Voice.Say(result);
         }
         public void Stop() { Voice.Quiet(); if (run != null) { run.Cancel(); answered.Set(); } }
         public void Decide(bool yes) { allowed = yes; answered.Set(); }
 
         // ---- IHost: called from the working thread ----
-        public void Status(string t) { if (t == "Thinking") Ui(delegate { Bar.Think(); }); } // the sentence from Say explains the steps better than their names
+        public void Status(string t) { Ui(delegate { if (t == "Thinking") { Bar.Think(); ghost.Think(true); } else { ghost.Think(false); Bar.Act(t); } }); }
         string doing = "Working";
         public void Say(string t) { Ui(delegate { doing = t; Bar.Set(Face.Working, t); Note("say", t); }); }
         public void StepDone(string what, string result, bool ok)
@@ -264,6 +267,7 @@ namespace WindowFall.Pilot
         {
             using (var there = new ManualResetEvent(false)) { Ui(delegate { ghost.MoveTo(x, y, Settings.GlideMs, there); }); there.WaitOne(3000); }
         }
+        public void Typing(string text, int ms) { Ui(delegate { ghost.Type(text, ms); }); }
         public void Clicked() { Ui(delegate { ghost.Click(); }); }
         public void PointOut(Rect box, string note) { Ui(delegate { marker.Show(box, note); }); }
         public void ClearPoint() { Ui(delegate { marker.Clear(); }); }

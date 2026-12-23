@@ -20,6 +20,7 @@ namespace WindowFall.Pilot
 
     public class Claude : IBrain, IDisposable
     {
+        public Action<string> Saying; // Claude's sentence for the owner, while it is still being written; from the working thread
         const int ReplyLimitMs = 120000;
         readonly Settings settings; readonly object gate = new object();
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
@@ -77,8 +78,10 @@ namespace WindowFall.Pilot
                 if (Find() == null) throw new SignInException();
                 string prompt = Settings.FileIn("prompt.txt");
                 File.WriteAllText(prompt, Prompt() + (settings.Instructions.Trim().Length > 0 ? "\n\nThe owner's standing instructions:\n" + settings.Instructions.Trim() : ""), new UTF8Encoding(false));
-                var p = Process.Start(Info("-p --input-format stream-json --output-format stream-json --verbose --no-session-persistence --tools \"\" --strict-mcp-config --setting-sources \"\" --effort low"
-                    + " --model " + settings.Model + " --system-prompt-file \"" + prompt + "\"", true));
+                var start = Info("-p --input-format stream-json --output-format stream-json --include-partial-messages --verbose --no-session-persistence --tools \"\" --strict-mcp-config --setting-sources \"\" --effort low"
+                    + " --model " + settings.Model + " --system-prompt-file \"" + prompt + "\"", true);
+                if (settings.Model == "haiku") start.EnvironmentVariables["MAX_THINKING_TOKENS"] = "0"; // it answers in about a second instead of four
+                var p = Process.Start(start);
                 var q = new BlockingCollection<string>(); var e = new StringBuilder();
                 p.OutputDataReceived += delegate(object o, DataReceivedEventArgs a) { if (a.Data == null) q.CompleteAdding(); else q.Add(a.Data); };
                 p.ErrorDataReceived += delegate(object o, DataReceivedEventArgs a) { if (a.Data != null) lock (e) e.AppendLine(a.Data); };
@@ -112,7 +115,7 @@ namespace WindowFall.Pilot
             if (picture != null) content.Add(Obj("type", "image", "source", Obj("type", "base64", "media_type", "image/jpeg", "data", Convert.ToBase64String(picture))));
             content.Add(Obj("type", "text", "text", text));
             byte[] data = Encoding.UTF8.GetBytes(json.Serialize(Obj("type", "user", "message", Obj("role", "user", "content", content))) + "\n");
-            var from = process; var queue = lines; var clock = Stopwatch.StartNew();
+            var from = process; var queue = lines; var written = new StringBuilder(); string said = ""; var clock = Stopwatch.StartNew();
             using (ct.Register(Dispose))
             {
                 try { from.StandardInput.BaseStream.Write(data, 0, data.Length); from.StandardInput.BaseStream.Flush(); }
@@ -128,12 +131,26 @@ namespace WindowFall.Pilot
                         if (clock.ElapsedMilliseconds > ReplyLimitMs) { Dispose(); throw new PilotException("Claude took too long to answer. Check your internet connection and try again."); }
                         continue;
                     }
+                    if (line.Contains("\"stream_event\"")) { string more = Delta(line); if (more.Length > 0) { written.Append(more); string now = Sentence(written.ToString()); if (now.Length > said.Length && Saying != null) { said = now; Saying(now); } } continue; }
                     string answer; bool failed;
                     if (!Result(line, out answer, out failed)) continue;
                     if (failed) { Dispose(); throw Problem(answer); }
                     return answer;
                 }
             }
+        }
+
+        // The new text in a line that carries a piece of the reply.
+        public static string Delta(string line)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(line, @"""type"":""text_delta"",""text"":(""(?:[^""\\]|\\.)*"")");
+            return m.Success ? new JavaScriptSerializer().Deserialize<string>(m.Groups[1].Value) : "";
+        }
+        // The "say" sentence of a reply that may not be complete yet.
+        public static string Sentence(string reply)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(reply, @"""say""\s*:\s*""((?:[^""\\]|\\[^u]|\\u[0-9a-fA-F]{4})*)");
+            return m.Success ? new JavaScriptSerializer().Deserialize<string>("\"" + m.Groups[1].Value + "\"") : "";
         }
 
         // True for the line that ends a reply.

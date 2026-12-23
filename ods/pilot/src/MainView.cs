@@ -174,7 +174,12 @@ namespace WindowFall.Pilot
             Pick("Talk", 4, delegate { return Array.IndexOf(Settings.TalkKeys, s.Talk); }, delegate(int i) { s.Talk = Settings.TalkKeys[i]; }); Flip("OnlyByName", delegate { return s.OnlyByName; }, delegate(bool b) { s.OnlyByName = b; });
             Flip("Speak", delegate { return s.Speak; }, delegate(bool b) { s.Speak = b; }); Flip("EveryStep", delegate { return s.AskEveryStep; }, delegate(bool b) { s.AskEveryStep = b; }); Flip("Startup", delegate { return s.StartWithWindows; }, delegate(bool b) { s.StartWithWindows = b; });
             var text = Get<TextBox>("Instructions"); fill.Add(delegate { text.Text = s.Instructions; }); text.LostKeyboardFocus += delegate { if (text.Text != s.Instructions) { s.Instructions = text.Text; app.SettingsChanged(); } };
-            Get<Button>("SpeechButton").Click += delegate { Process.Start("ms-settings:privacy-speech"); }; fill.Add(delegate { Get<DockPanel>("SpeechRow").Visibility = 1.Equals(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy", "HasAccepted", 0)) ? Visibility.Collapsed : Visibility.Visible; });
+            Flip("KeepBar", delegate { return s.KeepBar; }, delegate(bool b) { s.KeepBar = b; });
+            fill.Add(delegate // the microphones that are plugged in right now
+            {
+                var list = Get<StackPanel>("Microphones"); list.Children.Clear(); var all = Mic.All(); all.Insert(0, new Mic.Device { Id = "", Name = "Automatic: the one Windows uses, or another if it is muted" });
+                foreach (var device in all) { string id = device.Id; var r = new RadioButton { GroupName = "mic", Style = (Style)win.FindResource("Choice"), Content = device.Name, IsChecked = id == s.Microphone || (id == "" && !all.Exists(d => d.Id == s.Microphone)) }; AutomationProperties.SetName(r, device.Name); r.Checked += delegate { if (!filling) { s.Microphone = id; app.SettingsChanged(); } }; list.Children.Add(r); }
+            });
             var clear = Get<Button>("ClearHistory"); clear.Click += delegate
             {
                 if ((string)clear.Content == "Delete all") { clear.Content = "Click again to delete"; return; } // no way back, so it takes two clicks

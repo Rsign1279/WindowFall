@@ -25,6 +25,17 @@ namespace WindowFall.Pilot
 
         static void Rules()
         {
+            foreach (var t in new[] { "Hey Pilot, open Notepad", "pilot open notepad", "OK, Pilot. Open Notepad", "Hey pylot open notepad", "Hi pilots, open notepad" }) Is(true, Quick.Named(t), "hears its name: " + t);
+            foreach (var t in new[] { "The pilot is late", "Autopilot on", "Hey there" }) Is(false, Quick.Named(t), "not its name: " + t);
+            Is("Play a song on Spotify.", Ears.Tidy("Play a song on Spatify."), "corrects the name of an app");
+            Is("Meet me at 3:30", Ears.Tidy("Meet me at 3.30"), "writes a time");
+            Is("It costs 3.30 dollars", Ears.Tidy("It costs 3.30 dollars"), "leaves a number alone");
+            Is("Keyboard under $50", Ears.Tidy("Keyboard under$50"), "puts a space before a price");
+            Is("", Ears.Tidy("..."), "ignores a reading without words");
+            Is(true, Ears.Patience("Stop.") < Ears.Patience("Open Notepad.") && Ears.Patience("Open Notepad.") < Ears.Patience("Write an email to"), "waits longer for an unfinished sentence");
+            Is("Writing \"hi\" to", Claude.Sentence("{\"say\":\"Writing \\\"hi\\\" to"), "shows Claude's sentence while it is written");
+            Is("", Claude.Sentence("{\"sa"), "waits for the sentence to begin");
+            Is("a\nb", Claude.Delta("{\"type\":\"stream_event\",\"event\":{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"a\\nb\"}}}"), "reads a piece of a reply");
             foreach (var n in new[] { "Send", "Send now (Ctrl+Enter)", "Buy now", "Place order", "Delete", "Don't save", "Don’t save", "Accept all", "Uninstall", "Yes", "Sign in", "Post", "Confirm", "Allow" })
                 Is(Verdict.Ask, Rule("click", "", "msedge", El("Button", n)), "asks before " + n);
             foreach (var n in new[] { "Next page", "File", "Bold", "Sender details", "Postcards", "Reject all", "New tab" })
@@ -152,6 +163,7 @@ namespace WindowFall.Pilot
             public List<string> Added() { var l = Later; Later = new List<string>(); return l; }
             public void MoveTo(int x, int y) { }
             public void Clicked() { }
+            public void Typing(string text, int ms) { }
             public void PointOut(System.Windows.Rect r, string note) { Add("  POINT " + note); }
             public void ClearPoint() { }
             public void MakeRoom() { }
