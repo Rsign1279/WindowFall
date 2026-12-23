@@ -10,7 +10,16 @@ using System.Windows.Automation;
 
 namespace WindowFall.Pilot
 {
-    public class WindowInfo { public IntPtr Handle; public string Title, Process; public int Pid; public bool Minimized; }
+    public class WindowInfo { public IntPtr Handle; public string Title, Process; public int Pid; public bool Minimized;
+        // "on the left": how people talk about where a window is.
+        public string Place()
+        {
+            Native.RECT r; Native.GetWindowRect(Handle, out r); var s = System.Windows.Forms.Screen.FromHandle(Handle); var a = s.WorkingArea; double w = r.Right - r.Left, h = r.Bottom - r.Top;
+            double x = ((r.Left + r.Right) / 2.0 - a.Left) / a.Width, y = ((r.Top + r.Bottom) / 2.0 - a.Top) / a.Height; string side = x < 0.4 ? "left" : x > 0.6 ? "right" : "", level = y < 0.4 ? "top" : y > 0.6 ? "bottom" : "";
+            string at = w * h > 0.85 * a.Width * a.Height ? "fills the screen" : (level + " " + side).Trim().Length > 0 ? "at the " + (level + " " + side).Trim() : "in the middle";
+            return at + (System.Windows.Forms.Screen.AllScreens.Length > 1 ? " of screen " + (Array.IndexOf(System.Windows.Forms.Screen.AllScreens, s) + 1) : "");
+        }
+    }
 
     public class Element
     {
@@ -23,12 +32,12 @@ namespace WindowFall.Pilot
     {
         public List<WindowInfo> Windows = new List<WindowInfo>();
         public WindowInfo Active; public List<Element> Elements = new List<Element>();
-        public string Screen = "";
+        public string Screen = ""; public bool Locked; // Locked: runs as administrator
         public Element Find(int id) { return Elements.FirstOrDefault(e => e.Id == id); }
         public string WindowList()
         {
             var s = new StringBuilder();
-            for (int i = 0; i < Windows.Count; i++) s.AppendLine("w" + (i + 1) + " \"" + Desktop.Short(Windows[i].Title, 80) + "\" (" + Windows[i].Process + ")" + (Windows[i].Minimized ? " minimized" : ""));
+            for (int i = 0; i < Windows.Count; i++) s.AppendLine("w" + (i + 1) + " \"" + Desktop.Short(Windows[i].Title, 80) + "\" (" + Windows[i].Process + ")" + ", " + (Windows[i].Minimized ? "minimized" : Windows[i].Place()));
             return s.Length == 0 ? "(no open windows)" : s.ToString().TrimEnd();
         }
     }
@@ -61,7 +70,7 @@ namespace WindowFall.Pilot
                 int pid = Native.Pid(h);
                 if (pid == Native.OwnPid) continue; // Pilot never sees or controls itself
                 string title = Native.Title(h);
-                if (title.Length == 0 || Ignored.Contains(Native.Class(h)) || (Native.GetWindowLong(h, -20) & 0x80) != 0) continue;
+                if (title.Length == 0 || title == "Pop-upHost" || Ignored.Contains(Native.Class(h)) || (Native.GetWindowLong(h, -20) & 0x80) != 0) continue; // Pop-upHost: a tooltip or menu of a newer Windows app
                 Native.RECT r; Native.GetWindowRect(h, out r);
                 bool min = Native.IsIconic(h);
                 if (!min && (r.Right - r.Left < 40 || r.Bottom - r.Top < 40)) continue;
@@ -77,12 +86,14 @@ namespace WindowFall.Pilot
             return all.FirstOrDefault(w => w.Handle == f && !w.Minimized) ?? all.FirstOrDefault(w => !w.Minimized);
         }
 
+        public static WindowInfo Front() { return FrontWindow(Windows()); }
+
         public static Snapshot Observe(int timeoutMs)
         {
             var all = Windows(); var active = FrontWindow(all);
             if (active == null) return new Snapshot { Windows = all, Screen = "(the desktop; no window is open)" };
             if (Native.Elevated(active.Pid) && !Native.Elevated(Native.OwnPid))
-                return new Snapshot { Windows = all, Active = active, Screen = "(This window runs as administrator, so Windows does not let Pilot read or control it. Switch to another window or ask the owner.)" };
+                return new Snapshot { Windows = all, Active = active, Locked = true, Screen = "(This window runs as administrator, so Windows does not let Pilot read or control it. Switch to another window or ask the owner.)" };
             // Some apps answer slowly or never, so read on a side thread with a limit.
             Snapshot done = null; Exception error = null;
             var t = new Thread(delegate() { try { done = Read(all, active); } catch (Exception e) { error = e; } });
@@ -168,14 +179,25 @@ namespace WindowFall.Pilot
 
         static string Kind(ControlType t) { return t.ProgrammaticName.Replace("ControlType.", ""); }
 
-        static string ReadValue(AutomationElement n)
+        static string ReadValue(AutomationElement n, int most = 2000)
         {
             object p;
-            if (n.TryGetCurrentPattern(TextPattern.Pattern, out p)) return (((TextPattern)p).DocumentRange.GetText(2000) ?? "").Replace("\uFFFC", ""); // browsers put this in empty fields
+            if (n.TryGetCurrentPattern(TextPattern.Pattern, out p)) return (((TextPattern)p).DocumentRange.GetText(most) ?? "").Replace("\uFFFC", ""); // browsers put this in empty fields
             if (n.TryGetCurrentPattern(ValuePattern.Pattern, out p)) return ((ValuePattern)p).Current.Value ?? "";
             return "";
         }
 
+        // The text in the field that has the keyboard, or null when it is not a readable text field.
+        public static string FocusedText()
+        {
+            try
+            {
+                var n = AutomationElement.FocusedElement; if (n == null || n.Current.IsPassword) return null;
+                var t = n.Current.ControlType; return t == ControlType.Edit || t == ControlType.Document ? ReadValue(n, -1) : null;
+            }
+            catch (ElementNotAvailableException) { return null; }
+            catch (COMException) { return null; } // the app is busy or closing
+        }
         public static Element Focused()
         {
             try { var n = AutomationElement.FocusedElement; return n == null ? null : Describe(n); }

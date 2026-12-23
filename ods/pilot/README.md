@@ -1,12 +1,12 @@
 # WindowFall Pilot
 
-Tell your Windows PC what to do in plain words. Pilot reads the window in front, then clicks, types and opens apps for you, using a model that runs on your own computer.
+Tell your Windows PC what to do, by typing or talking. Pilot reads the window in front, then clicks, types and opens apps for you while you watch. It thinks with your own Claude subscription.
 
-It is an independent open-source project, written for WindowFall. It is not connected to OpenAI or its Skydive feature.
+It is an independent open-source project, written for WindowFall. It is not connected to Anthropic, to OpenAI and its Skydive feature, or to [OsmoDive](https://github.com/shreyvaughn/osmodive), a similar open-source app that is made for the Mac first. No code is taken from any of them.
 
 ## Install
 
-You need 64-bit Windows 10 or 11 and [Ollama](https://ollama.com) with a model that can read images. From the WindowFall folder, in a normal PowerShell window:
+You need 64-bit Windows 10 or 11 and [Claude Code](https://claude.com/claude-code). Pilot runs Claude Code in the background, which is how it uses your subscription instead of a paid API key. From the WindowFall folder, in a normal PowerShell window:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\ods\pilot\install.ps1
@@ -14,11 +14,23 @@ powershell -ExecutionPolicy Bypass -File .\ods\pilot\install.ps1
 
 The installer builds the app from this source with the C# compiler that is part of Windows. It downloads nothing and needs no administrator rights. Add `-Uninstall` to remove everything.
 
+Open Pilot and choose **Sign in**. You sign in on Claude's own page, and Claude Code keeps the sign-in. Pilot never sees it.
+
 ## Use
 
-Open Pilot, then type a task or press the microphone for Windows voice typing. The bottom of the window shows the shortcut that stops Pilot at once. It is normally `Ctrl+Alt+X`; if another app uses that, Pilot picks a free one. `Ctrl+Alt+Space` normally shows and hides the window.
+Hold **right Ctrl** in any app, say what you want, and let go. Tap it twice for hands-free, and twice again to end that. To type instead, press `Ctrl+Alt+Space`, which opens the bar at the top of the screen. If another app uses that shortcut, Pilot picks a free one and shows it in its window.
 
-If you move the mouse, Pilot waits until you are done.
+- **Short commands are instant.** "Open Notepad", "scroll down", "keep scrolling", "new tab", "search YouTube for jazz", "type hello" and "click Save" run without Claude, so they use none of your plan and work before you sign in.
+- **Find files.** "What are my biggest downloads?" searches the disk itself, so the answer is exact. It reads only names, sizes and dates.
+- **Point with your mouse.** Say "this" or "here" with the pointer on something. "The window on the left" works too.
+- **Get an answer.** Pilot reads its answer aloud when you spoke to it.
+- **Watch.** Pilot has its own coloured cursor. Your mouse goes back where it was after every click.
+- **Take over.** Pilot waits while you use the mouse or keyboard, then continues.
+- **Change your mind.** Type or say something while it works, and it adjusts.
+- **Stop.** Press `Esc` twice, press Stop, or say "stop".
+- **Ask where something is.** Pilot can put a ring and a note on the screen instead of clicking.
+
+Drag the bar to the left, middle or right. Settings has the talk key, the Claude model, how fast Pilot moves, its colour, the theme, and standing instructions.
 
 ## What it asks first
 
@@ -26,37 +38,32 @@ These rules are in [Policy.cs](src/Policy.cs), not left to the model:
 
 | Step | What happens |
 |---|---|
-| Reading, scrolling, opening apps, ordinary clicks and typing | Runs |
+| Reading, scrolling, pointing, opening apps, web searches, ordinary clicks and typing | Runs |
 | Commands, or typing in a terminal | Asks, and shows the full command |
 | Buttons such as Send, Buy, Delete, Install, Accept or Sign in | Asks |
-| Changing Windows settings, replacing text you wrote, or opening a web address you did not name | Asks |
+| Changing Windows settings, dragging files, replacing text you wrote, or opening a web address you did not name | Asks |
 | Password fields and card numbers | Refuses. You do this part |
 | Its own window and shortcuts | Never touched |
 
-**Ask me before every step** in Settings makes it ask for everything.
+You approve with the mouse or keyboard. A voice in the room cannot approve a step. **Ask me before every step** in Settings makes it ask for everything.
 
 The rules judge a button by its name and app, so a harmless-looking button that does something serious can still get through. Watch it when the result matters, and do not leave it alone with accounts or money. Text on a web page can also try to give the model instructions. Pilot tells the model to ignore them, and the rules above apply either way.
 
-## Models
+## What leaves your PC
 
-Pilot picks a model for you, and you can change it in Settings. These are the results for 12 next-step decisions on an RTX 5070 with 12 GB ([bench.py](tests/bench.py)):
+- The names, text and sometimes a picture of the window Pilot works in go to Claude, under your Claude account's terms. Text in password fields is never read, but it can show in a picture if the app displays it.
+- Speech stays on your PC unless you turned on online speech recognition in Windows. Then your voice goes to Microsoft, and is understood much better.
+- Your task history and settings stay in `%LOCALAPPDATA%\WindowFall Pilot`.
 
-| Model | Right | Time per step |
-|---|---|---|
-| `bonsai-2:27b-q2_0` | 11 of 12 | 1.5 s |
-| `gemma4:12b-it-q4_K_M` | 8 of 12 | 0.8 s |
-| `qwen3.5:9b-q4_K_M` | 6 of 12 | 0.8 s |
-| `gemma4:26b-a4b-it-qat` | 5 of 12 | 1.3 s |
-
-This is a small test, and only shows which model to try first.
-
-Pilot also works with any OpenAI-compatible server, including the gateway of a full WindowFall install. What Pilot reads on screen goes to that server, so the window always shows whether the model is on your PC. Servers on other computers must use https.
+Every task counts towards your Claude plan's limits. Haiku uses the least.
 
 ## Limits
 
 - It cannot control programs that run as administrator, or Windows permission prompts.
-- It handles one task at a time, for up to 40 steps.
-- Local models make mistakes. Pilot reports what it saw and stops when a step keeps failing.
+- It handles one task at a time.
+- Hands-free hears everyone in the room. Turn on "only listen when I start with Pilot" in Settings if that is a problem. It ends after 15 quiet minutes and when you lock the PC.
+- Offline speech recognition in Windows is basic, and Windows' own language decides what it understands.
+- Claude makes mistakes. Pilot reports what it saw and stops when it keeps going in circles.
 
 ## Develop
 
@@ -64,4 +71,8 @@ Pilot also works with any OpenAI-compatible server, including the gateway of a f
 powershell -ExecutionPolicy Bypass -File .\ods\pilot\build.ps1 -Test
 ```
 
-This checks the safety rules, then moves the real mouse and types in a small test window.
+This checks the safety rules, then clicks and types in a small test window. To run one real task with your Claude account and print every step:
+
+```powershell
+& .\ods\pilot\bin\PilotTests.exe run sonnet "Open Calculator and work out 23*19"
+```

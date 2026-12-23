@@ -1,5 +1,5 @@
 // Safety rules, reply parsing, and real control of a small test window.
-// "PilotTests.exe run <model> <task>" drives real apps and approves only what TryIt lists.
+// "PilotTests.exe run <model> <task>" drives real apps and approves only steps that start with the texts after <task>.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -56,7 +56,7 @@ namespace WindowFall.Pilot
             Is(Verdict.Ask, Rule("key", "Shift+Delete", "explorer"), "asks before Shift+Delete");
             Is(Verdict.Ask, Rule("key", "Alt+F4", "notepad"), "asks before Alt+F4");
             Is(Verdict.Refuse, Rule("key", "Control + Alt + X", "notepad"), "cannot press its own stop keys");
-            Is(Verdict.Allow, Rule("key", "Ctrl+S", "notepad"), "allows Ctrl+S");
+            Is(Verdict.Allow, Rule("key", "Ctrl+C", "notepad"), "allows Ctrl+C");
             Is(Verdict.Allow, Rule("open", "Notepad", ""), "opens an app");
             Is(Verdict.Ask, Rule("open", "Windows PowerShell", ""), "asks before opening a system tool");
             Is(Verdict.Allow, Rule("open", "https://www.example.com/", "", null, null, "open example.com please"), "opens a named site");
@@ -64,16 +64,67 @@ namespace WindowFall.Pilot
             Is(Verdict.Ask, Rule("open", "https://ample.com/", "", null, null, "open example.com please"), "asks for a partial match");
             Is(Verdict.Ask, Rule("open", "https://example.com/?q=secret", "", null, null, "open example.com please"), "asks when the address carries data");
             Is(Verdict.Refuse, Rule("open", "javascript:alert(1)", ""), "refuses other address types");
-            Is(Verdict.Refuse, Rule("open", "ms-settings:windowsupdate", ""), "refuses app links");
+            Is(Verdict.Refuse, Rule("open", "example-app:start", ""), "refuses app links");
+            var plain = new StepContext { Task = "write a poem", Process = "Notepad" }; var asked = new StepContext { Task = "write a poem and save it", Process = "Notepad" };
+            Is(Verdict.Ask, Policy.Check(new Step { Action = "key", Text = "Ctrl+S" }, plain).Verdict, "asks before saving when nobody asked for it"); Is(Verdict.Allow, Policy.Check(new Step { Action = "key", Text = "Ctrl+S" }, asked).Verdict, "saves when asked to");
+            plain.Target = asked.Target = new Element { Kind = "Button", Name = "Save" }; Is(Verdict.Ask, Policy.Check(new Step { Action = "click" }, plain).Verdict, "asks before a Save button"); Is(Verdict.Allow, Policy.Check(new Step { Action = "click" }, asked).Verdict, "clicks Save when asked to");
             Is(Verdict.Ask, Rule("open", @"C:\Users\me\setup.exe", ""), "asks before running a file");
             Is(Verdict.Ask, Rule("open", @"\\server\share", ""), "asks for a network location");
             Is(Verdict.Refuse, Rule("fly", "", ""), "refuses unknown actions");
-            Is(null, ModelClient.Parse("hello"), "rejects text");
-            Is(null, ModelClient.Parse("{\"action\":\"explode\"}"), "rejects unknown steps");
-            Is(3, ModelClient.Parse("```json\n{\"why\":\"w\",\"action\":\"click\",\"target\":3,\"text\":\"\"}\n```").Target, "reads a fenced step");
-            Is(null, Settings.CheckServer("http://127.0.0.1:11434"), "local http is fine");
-            Is(false, Settings.CheckServer("http://models.example") == null, "remote http is refused");
-            Is(null, Settings.CheckServer("https://models.example"), "remote https is fine");
+            Is(Verdict.Allow, Rule("open", "https://www.google.com/search?q=weather+today", ""), "searches the web");
+            Is(Verdict.Ask, Rule("open", "https://www.google.com.evil.test/search?q=x", ""), "asks for a lookalike search");
+            Is(Verdict.Allow, Rule("point", "Here", "msedge", El("Button", "Delete")), "points at anything");
+            Is(Verdict.Ask, Rule("drag", "1,1 2,2", "explorer", El("ListItem", "photo.jpg")), "asks before dragging files");
+            Is(Verdict.Allow, Rule("drag", "1,1 2,2", "mspaint", El("Pane", "Canvas")), "draws in Paint");
+        }
+
+        static void Replies()
+        {
+            Is(null, Plan.Parse("hello"), "rejects text");
+            Is(null, Plan.Parse("{\"steps\":[]}"), "rejects an empty plan");
+            Is(null, Plan.Parse("{\"steps\":[{\"action\":\"explode\"}]}"), "rejects unknown steps");
+            Is(null, Plan.Parse("{\"steps\":[" + string.Join(",", Enumerable.Repeat("{\"action\":\"wait\"}", 7)) + "]}"), "rejects a long plan");
+            var p = Plan.Parse("```json\n{\"say\":\"Hi\",\"steps\":[{\"action\":\"click\",\"target\":3},{\"action\":\"key\",\"text\":\"Enter\"}]}\n```");
+            Is("Hi 3 Enter", p.Say + " " + p.Steps[0].Target + " " + p.Steps[1].Text, "reads a fenced plan");
+            string answer; bool bad;
+            Is(false, Claude.Result("{\"type\":\"assistant\"}", out answer, out bad), "waits for the end of a reply");
+            Is(true, Claude.Result("{\"type\":\"result\",\"is_error\":false,\"result\":\"ok\"}", out answer, out bad) && answer == "ok" && !bad, "reads a reply");
+            Is(true, Claude.Problem("Not logged in · Please run /login") is SignInException, "notices a missing sign-in");
+            Is(false, Claude.Problem("You have hit your limit") is SignInException, "passes on a usage limit");
+            var old = Settings.Clean(new Settings { Model = "bonsai-2:27b", Color = "red", Speed = 9 });
+            Is("sonnet #FFB000 1", old.Model + " " + old.Color + " " + old.Speed, "repairs old settings");
+            int x, y; var r = new Native.RECT { Left = 100, Top = 200, Right = 1100, Bottom = 700 };
+            Is(true, Agent.Spot("500,1000", r, out x, out y) && x == 600 && y == 700, "turns picture positions into screen positions");
+            Is(false, Agent.Spot("1200,5", r, out x, out y), "rejects positions outside the picture");
+        }
+
+        static void FindFiles()
+        {
+            string d = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pilot-files-" + Guid.NewGuid().ToString("N")), sub = System.IO.Path.Combine(d, "a b", "deep"); System.IO.Directory.CreateDirectory(sub);
+            try
+            {
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(d, "small.txt"), new byte[10]); System.IO.File.WriteAllBytes(System.IO.Path.Combine(sub, "big report.pdf"), new byte[3 * 1024 * 1024]); System.IO.File.WriteAllBytes(System.IO.Path.Combine(d, "a b", "mid.bin"), new byte[2048]);
+                System.IO.File.SetLastWriteTime(System.IO.Path.Combine(d, "small.txt"), DateTime.Now.AddDays(1));
+                using (var j = Process.Start(new ProcessStartInfo("cmd.exe", "/c mklink /J \"" + System.IO.Path.Combine(sub, "loop") + "\" \"" + d + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })) j.WaitForExit();
+                var lines = Files.Search("largest in " + d, CancellationToken.None).Split('\n');
+                Is(true, lines[0].StartsWith("3 files, 3 MB in total"), "counts every file once, links left out: " + lines[0]); Is(true, lines[1].StartsWith("3 MB") && lines[1].EndsWith("big report.pdf"), "finds the largest in a subfolder: " + lines[1]);
+                Is(true, Files.Search("newest in " + d, CancellationToken.None).Split('\n')[1].EndsWith("small.txt"), "finds the newest"); Is(true, Files.Search("find *.pdf in " + d, CancellationToken.None).StartsWith("1 files match"), "finds by pattern"); Is(true, Files.Search("find report in " + d, CancellationToken.None).Contains("big report.pdf"), "finds by part of a name");
+                bool no = false; try { Files.Search("largest in " + d + "-none", CancellationToken.None); } catch (PilotException) { no = true; } Is(true, no, "says when a folder is missing"); Is(false, Files.Understands(@"largest in \\server\share"), "stays on this PC");
+            }
+            finally { string loop = System.IO.Path.Combine(sub, "loop"); if (System.IO.Directory.Exists(loop)) System.IO.Directory.Delete(loop); System.IO.Directory.Delete(d, true); }
+            Is(Verdict.Allow, Policy.Check(new Step { Action = "open", Text = "ms-settings:display" }, new StepContext()).Verdict, "opens a Settings page"); Is(Verdict.Refuse, Policy.Check(new Step { Action = "open", Text = "ms-settings:display?x=1" }, new StepContext()).Verdict, "opens only plain Settings pages");
+        }
+
+        static string Q(string t) { var q = Quick.Parse(t); return q == null ? "ask" : q.Click != null ? "click " + q.Click : q.Window != null ? "window " + q.Window : q.App != null ? "app " + q.App : q.KeepScrolling != 0 ? "keep " + q.KeepScrolling + (q.Slowly ? " slowly" : "") : q.Again ? "again" : q.Steps[0].Action + " " + q.Steps[0].Text; }
+        static void QuickCommands()
+        {
+            foreach (var p in new[] { "Open Notepad.|app Notepad", "Pilot, please open the Calculator app|app Calculator", "scroll down|scroll down", "Scroll up a little.|scroll up little", "scroll down a lot|scroll down far", "keep scrolling|keep -1", "keep scrolling up slowly|keep 1 slowly", "scroll slowly|keep -1 slowly", "again|again",
+                "Search YouTube for lo-fi jazz|open https://www.youtube.com/results?search_query=lo-fi%20jazz", "google weather|open https://www.google.com/search?q=weather", "search Coldplay on Spotify|open https://open.spotify.com/search/Coldplay", "search for cats & dogs|open https://www.google.com/search?q=cats%20%26%20dogs",
+                "Type hello world|type hello world", "press escape|key escape", "press Control Shift T|key Control+Shift+T", "press Send|click Send", "click the Save button|click Save", "switch to Chrome|window Chrome", "new tab|key Ctrl+T", "Copy that.|key Ctrl+C",
+                "open Notepad and write a poem|ask", "click this|ask", "click the first result|ask", "what is on my screen?|ask", "type a note in the Notes app|ask", "scroll until you see the price|ask", "search my files on Tuesday|ask", "open|ask", "delete everything|ask" })
+            { var x = p.Split(new[] { '|' }, 2); Is(x[1], Q(x[0]), "\"" + x[0] + "\""); }
+            var own = new StepContext { Own = true, Task = "open youtube" }; Is(Verdict.Allow, Policy.Check(new Step { Action = "open", Text = "https://www.youtube.com/" }, own).Verdict, "opens a site from its own list");
+            Is(Verdict.Ask, Policy.Check(new Step { Action = "key", Text = "Alt+F4" }, own).Verdict, "still asks for risky keys");
         }
 
         // A real window in a separate process, because Pilot ignores its own.
@@ -91,16 +142,55 @@ namespace WindowFall.Pilot
 
         class Script : IHost
         {
-            public List<string> Log = new List<string>(), AllowList = new List<string>(); public bool Print;
+            public List<string> Log = new List<string>(), AllowList = new List<string>(), Later = new List<string>(); public bool Print;
             void Add(string s) { Log.Add(s); if (Print) Console.WriteLine(s); }
             public void Status(string t) { }
-            public void StepStarted(string what, string why) { Add("- " + Desktop.Short(what, 220) + "   (" + why + ")"); }
-            public void StepFinished(string r, bool ok) { Add("    " + Desktop.Short(r, 260)); }
-            public bool Approve(string what, string reason) { bool y = AllowList.Any(a => what.StartsWith(a)); Add("    APPROVAL (" + reason + ") -> " + (y ? "yes" : "no")); return y; }
-            public string Ask(string q) { Add("    QUESTION " + q); return "I cannot help now. Stop here."; }
-            public void Highlight(System.Windows.Rect r) { }
-            public void MakeRoom(int x, int y) { }
+            public void Say(string t) { Add("> " + t); }
+            public void StepDone(string what, string r, bool ok) { Add((ok ? "  ok   " : "  FAIL ") + Desktop.Short(what, 200) + " -> " + Desktop.Short(r, 260)); }
+            public bool Approve(string what, string reason) { bool y = AllowList.Any(a => what.StartsWith(a)); Add("  APPROVAL " + what + " (" + reason + ") -> " + (y ? "yes" : "no")); return y; }
+            public string Ask(string q) { Add("  QUESTION " + q); return "I cannot help now. Stop here."; }
+            public List<string> Added() { var l = Later; Later = new List<string>(); return l; }
+            public void MoveTo(int x, int y) { }
+            public void Clicked() { }
+            public void PointOut(System.Windows.Rect r, string note) { Add("  POINT " + note); }
+            public void ClearPoint() { }
+            public void MakeRoom() { }
             public void WaitForOwner() { }
+        }
+
+        // Answers with prepared plans and keeps what it was told.
+        class Prepared : IBrain
+        {
+            public List<string> Heard = new List<string>(); public Func<string, int, string> Next;
+            public void Warm() { } public void Reset() { }
+            public string Ask(string text, byte[] picture, CancellationToken ct) { Heard.Add(text); return Next(text, Heard.Count); }
+        }
+        static int Number(string screen, string name)
+        {
+            return int.Parse(System.Text.RegularExpressions.Regex.Match(screen, @"\[(\d+)\] \w+ """ + name + "\"").Groups[1].Value);
+        }
+
+        // The whole loop on the test window: several steps in one reply, a refused password, and a change of mind.
+        static void Loop()
+        {
+            Native.POINT before, after; Native.GetCursorPos(out before);
+            var h = new Script(); h.AllowList.Add("Type into \"Note\"");
+            var b = new Prepared(); b.Next = delegate(string t, int n)
+            {
+                if (n == 1) return "{\"say\":\"Filling in\",\"steps\":[{\"action\":\"type\",\"target\":" + Number(t, "Note") + ",\"text\":\"seven77\"},{\"action\":\"click\",\"target\":" + Number(t, "Count") + "}]}";
+                if (n == 2) { h.Later.Add("also try the secret"); return "{\"steps\":[{\"action\":\"done\",\"text\":\"early\"}]}"; }
+                if (n == 3) return "{\"steps\":[{\"action\":\"type\",\"target\":" + Number(t, "Secret") + ",\"text\":\"x\"},{\"action\":\"key\",\"text\":\"Enter\"}]}";
+                return "{\"steps\":[{\"action\":\"done\",\"text\":\"finished\"}]}";
+            };
+            Is("finished", new Agent(new Settings(), b, h).Run("count it", CancellationToken.None), "finishes a task");
+            Is(true, b.Heard[1].Contains("Result: 7 letters"), "does several steps from one reply: " + string.Join("\n", h.Log));
+            Is(true, b.Heard[2].Contains("OWNER: also try the secret"), "hears the owner before finishing");
+            Is(true, b.Heard[3].Contains("never types into password fields") && b.Heard[3].Contains("remaining steps were skipped"), "refuses a password and stops the group");
+            Is(false, b.Heard[1].Contains("TASK:"), "sends the task once");
+            var none = new Prepared(); none.Next = delegate { throw new InvalidOperationException("asked the model"); };
+            var q = new Agent(new Settings(), none, h); Is("Clicked Count.", q.Run("click count", CancellationToken.None), "clicks by name without the model"); Is(true, q.WasQuick, "reports an instant command");
+            Is(true, Desktop.Windows().First(x => x.Title == "Pilot test window").Place().Contains("in the middle"), "knows where a window is");
+            Native.GetCursorPos(out after); Is(before.X + "," + before.Y, after.X + "," + after.Y, "gives the mouse back");
         }
 
         static void Control()
@@ -119,15 +209,16 @@ namespace WindowFall.Pilot
                     Is(true, s.Screen.Contains("(password field)") && !s.Screen.Contains("do-not-read"), "never reads a password");
                     Is(true, s.Screen.Contains("\"Off\" (disabled)"), "sees a disabled button");
                     var note = s.Elements.First(e => e.Name == "Note");
-                    var at = Desktop.PointOf(note); Native.Glide((int)at.X, (int)at.Y); Native.Click(false, 1); Thread.Sleep(150);
+                    var at = Desktop.PointOf(note); Native.ClickAt((int)at.X, (int)at.Y, false, 1); Thread.Sleep(150);
                     Native.Press("Ctrl+A"); Native.TypeText("Hello,\nWörld ✓", false, delegate { return true; }); Thread.Sleep(300);
                     s = Desktop.Observe(8000);
                     Is(true, s.Screen.Contains("Hello,\\nWörld ✓"), "types text, lines and symbols: " + s.Screen);
-                    at = Desktop.PointOf(s.Elements.First(e => e.Name == "Count")); Native.Glide((int)at.X, (int)at.Y); Native.Click(false, 1); Thread.Sleep(300);
+                    at = Desktop.PointOf(s.Elements.First(e => e.Name == "Count")); Native.ClickAt((int)at.X, (int)at.Y, false, 1); Thread.Sleep(300);
                     Is(true, Desktop.Observe(8000).Screen.Contains("Result: 15 letters"), "clicks a button");
                     Is(true, Native.Picture(w.Handle, 1280).Length > 2000, "takes a picture");
                     bool refused = false; try { Desktop.PointOf(s.Elements.First(e => e.Name == "Off")); } catch (PilotException) { refused = true; }
                     Is(true, refused, "does not click a disabled button");
+                    Loop();
                 }
                 finally { if (!p.HasExited) p.Kill(); }
             }
@@ -142,11 +233,13 @@ namespace WindowFall.Pilot
             if (a.Length > 2 && a[0] == "run")
             {
                 var h = new Script { Print = true }; for (int i = 3; i < a.Length; i++) h.AllowList.Add(a[i]);
+                var o = Settings.Clean(new Settings { Model = a[1] }); using (var c = new Claude(o)) {
                 var t = Stopwatch.StartNew(); var stop = new CancellationTokenSource(TimeSpan.FromSeconds(100));
-                Console.WriteLine("RESULT: " + new Agent(new Settings { Model = a[1] }, h).Run(a[2], stop.Token) + "\n(" + (int)t.Elapsed.TotalSeconds + " s)");
+                Console.WriteLine("RESULT: " + new Agent(o, c, h).Run(a[2], stop.Token) + "\n(" + (int)t.Elapsed.TotalSeconds + " s)"); }
                 return 0;
             }
-            Rules(); Control();
+            if (a.Length > 0 && a[0] == "account") { var c = Claude.Check(); Console.WriteLine("installed " + c.Installed + ", signed in " + c.SignedIn + ", plan " + c.Plan); return 0; }
+            Rules(); Replies(); QuickCommands(); FindFiles(); Control();
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }

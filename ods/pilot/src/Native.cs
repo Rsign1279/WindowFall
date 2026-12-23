@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -29,6 +30,11 @@ namespace WindowFall.Pilot
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+        [DllImport("user32.dll")] static extern IntPtr GetKeyboardLayout(uint thread);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScanEx(char c, IntPtr layout);
+        [DllImport("user32.dll")] static extern uint MapVirtualKeyEx(uint code, uint kind, IntPtr layout);
+        [DllImport("user32.dll")] static extern short GetKeyState(int key);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
@@ -53,6 +59,12 @@ namespace WindowFall.Pilot
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
         [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr p, uint access, out IntPtr token);
         [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr t, int cls, out int v, int size, out int ret);
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4, CharSet = CharSet.Unicode)] struct FINDDATA { public uint attributes; public long created, read, written; public uint sizeHigh, sizeLow, tag, other; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string shortName; }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindFirstFile(string path, out FINDDATA d);
+        [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
+        // What kind of link a folder is; 0 when it cannot be read.
+        public static uint LinkTag(string path) { FINDDATA d; IntPtr h = FindFirstFile(path, out d); if (h == new IntPtr(-1)) return 0; FindClose(h); return d.tag; }
 
         public static readonly int OwnPid = Process.GetCurrentProcess().Id;
 
@@ -111,7 +123,7 @@ namespace WindowFall.Pilot
         static void Send(params INPUT[] inputs)
         {
             if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT))) != inputs.Length)
-                throw new PilotException("Windows blocked the input.");
+                throw new PilotException(GetForegroundWindow() == IntPtr.Zero ? "The PC is locked, so Windows does not let Pilot do anything." : "Windows blocked the input.");
         }
         static INPUT MouseFlag(uint flags, int data)
         {
@@ -126,44 +138,87 @@ namespace WindowFall.Pilot
             return i;
         }
 
-        public static void Glide(int x, int y)
+        // Uses the real mouse for an instant and then puts it back where the owner had it.
+        static void Borrow(int x, int y, Action act)
         {
-            POINT p; GetCursorPos(out p);
-            double dist = Math.Sqrt(Math.Pow(x - p.X, 2) + Math.Pow(y - p.Y, 2));
-            int steps = (int)Math.Max(1, Math.Min(26, dist / 14));
-            for (int i = 1; i <= steps; i++)
-            {
-                double t = 1 - Math.Pow(1 - (double)i / steps, 3);
-                SetCursorPos((int)(p.X + (x - p.X) * t), (int)(p.Y + (y - p.Y) * t));
-                Thread.Sleep(9);
-            }
-            SetCursorPos(x, y);
-            Send(MouseFlag(1, 0)); // a real move event so hover states update
+            POINT p; GetCursorPos(out p); Hover(x, y); Thread.Sleep(35);
+            try { act(); Thread.Sleep(45); } finally { SetCursorPos(p.X, p.Y); }
         }
-        public static void Click(bool right, int count)
+        public static void Hover(int x, int y) { SetCursorPos(x, y); Send(MouseFlag(1, 0)); } // a real move event, so hover states update
+        public static void ClickAt(int x, int y, bool right, int count)
         {
             uint down = right ? 8u : 2u, up = right ? 16u : 4u;
-            for (int i = 0; i < count; i++) { Send(MouseFlag(down, 0)); Thread.Sleep(25); Send(MouseFlag(up, 0)); Thread.Sleep(50); }
+            Borrow(x, y, delegate { for (int i = 0; i < count; i++) { Send(MouseFlag(down, 0)); Thread.Sleep(25); Send(MouseFlag(up, 0)); Thread.Sleep(40); } });
         }
-        public static void Wheel(int clicks) { Send(MouseFlag(0x800, clicks * 120)); }
+        public static void WheelAt(int x, int y, int clicks) { Borrow(x, y, delegate { Send(MouseFlag(0x800, clicks * 120)); Thread.Sleep(60); }); }
+        // Leaves the mouse alone when it is already over the window.
+        public static void WheelOver(RECT r, int clicks)
+        {
+            POINT p; GetCursorPos(out p);
+            if (p.X > r.Left && p.X < r.Right && p.Y > r.Top && p.Y < r.Bottom) Send(MouseFlag(0x800, clicks * 120)); else WheelAt((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2, clicks);
+        }
+        public static void Drag(int x, int y, int x2, int y2)
+        {
+            Borrow(x, y, delegate
+            {
+                Send(MouseFlag(2, 0));
+                try { for (int i = 1; i <= 24; i++) { Thread.Sleep(12); Hover(x + (x2 - x) * i / 24, y + (y2 - y) * i / 24); } Thread.Sleep(60); }
+                finally { Send(MouseFlag(4, 0)); }
+            });
+        }
 
         // keepGoing is checked before every character, so typing stops at once
         // when the owner stops Pilot or another window comes to the front.
-        public static void TypeText(string text, bool softBreaks, Func<bool> keepGoing)
+        public static void TypeText(string text, bool softBreaks, Func<bool> keepGoing, bool slowly = false)
         {
+            if (Insert(text, keepGoing)) return;
+            uint pid; IntPtr h = GetForegroundWindow(), layout = GetKeyboardLayout(GetWindowThreadProcessId(h, out pid)); WaitUntilReady(h, 5000);
             foreach (char c in text.Replace("\r\n", "\n"))
             {
                 if (!keepGoing()) throw new PilotException("Typing stopped because another window came to the front.");
                 if (c == '\n') Press(softBreaks ? "Shift+Enter" : "Enter");
                 else if (c == '\t') Press("Tab");
-                else
+                else if (!RealKey(c, layout))
                 {
+                    WaitUntilReady(h, 1000); // an app that lags behind repeats the newest of these characters and drops the others
                     var d = new INPUT { type = 1 }; d.u.ki = new KEYBDINPUT { scan = c, flags = 4 };
                     var u = new INPUT { type = 1 }; u.u.ki = new KEYBDINPUT { scan = c, flags = 6 };
                     Send(d, u);
                 }
-                Thread.Sleep(text.Length > 400 ? 2 : 6);
+                Thread.Sleep(slowly ? 30 : text.Length > 400 ? 3 : 8);
             }
+        }
+        [StructLayout(LayoutKind.Sequential)] struct GUITHREAD { public int size, flags; public IntPtr active, focus, capture, menu, move, caret; public RECT box; }
+        [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREAD g);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h, uint msg, IntPtr undo, string text, uint flags, uint ms, out IntPtr result);
+        // Windows' own text boxes, Notepad's too, take text directly. Key presses can get lost there when they come fast.
+        static bool Insert(string text, Func<bool> keepGoing)
+        {
+            uint pid; var g = new GUITHREAD { size = Marshal.SizeOf(typeof(GUITHREAD)) }; IntPtr r;
+            if (!GetGUIThreadInfo(GetWindowThreadProcessId(GetForegroundWindow(), out pid), ref g) || g.focus == IntPtr.Zero) return false;
+            string kind = Class(g.focus).ToLowerInvariant(); int style = GetWindowLong(g.focus, -16);
+            if (!(kind == "edit" || kind.StartsWith("richedit") || kind.Contains(".edit.") || kind.Contains(".richedit")) || (style & 0x800) != 0) return false; // 0x800: read-only
+            text = text.Replace("\r\n", "\n"); if ((style & 4) == 0 && text.IndexOfAny(new[] { '\n', '\t' }) >= 0) return false; // one line only: Enter and Tab must do what they do there
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text, @"\S+\s*|\s+"))
+            {
+                if (!keepGoing()) throw new PilotException("Typing stopped because another window came to the front.");
+                if (SendText(g.focus, 0xC2, new IntPtr(1), m.Value.Replace("\n", "\r\n"), 2, 5000, out r) == IntPtr.Zero) throw new PilotException("The app stopped answering while Pilot was typing.");
+                Thread.Sleep(text.Length > 400 ? 2 : 18); // word by word, so the owner can follow it
+            }
+            return true;
+        }
+        // Returns once the app answers, which it does not while it is starting or busy.
+        static void WaitUntilReady(IntPtr h, uint ms) { IntPtr r; SendMessageTimeout(h, 0, IntPtr.Zero, IntPtr.Zero, 2, ms, out r); }
+        // Presses the key that makes this character. Unlike the made-up key above it keeps its meaning while an app is busy.
+        static bool RealKey(char c, IntPtr layout)
+        {
+            int language = (int)(layout.ToInt64() & 0x3FF); if (language == 0x04 || language == 0x11 || language == 0x12) return false; // Chinese, Japanese and Korean input would convert it
+            short k = VkKeyScanEx(c, layout); int vk = k & 0xFF, mods = (k >> 8) & 0xFF;
+            if (k == -1 || mods > 1 || (MapVirtualKeyEx((uint)vk, 2, layout) & 0x80000000) != 0) return false; // no key, needs AltGr, or an accent key
+            if (char.IsLetter(c) && (GetKeyState(0x14) & 1) != 0) return false; // Caps Lock is on
+            INPUT d = KeyInput((ushort)vk, 0), u = KeyInput((ushort)vk, 2); d.u.ki.scan = u.u.ki.scan = (ushort)MapVirtualKeyEx((uint)vk, 0, layout);
+            if (mods == 1) Send(KeyInput(0x10, 0), d, u, KeyInput(0x10, 2)); else Send(d, u);
+            return true;
         }
 
         static readonly Dictionary<string, ushort> Keys = new Dictionary<string, ushort> {
@@ -194,6 +249,10 @@ namespace WindowFall.Pilot
             if (k.Length == 1 && (char.IsDigit(k[0]) || (k[0] >= 'a' && k[0] <= 'z'))) return char.ToUpperInvariant(k[0]);
             if (k.Length > 1 && k[0] == 'f' && int.TryParse(k.Substring(1), out f) && f >= 1 && f <= 12) return (ushort)(0x6F + f);
             throw new PilotException("Unknown key: " + k + ". Use type for text.");
+        }
+        public static bool AreKeys(string combo)
+        {
+            try { return SplitKeys(combo).Select(Vk).Count() > 0; } catch (PilotException) { return false; } // Vk names the unknown key for the model; here the answer is simply no
         }
         public static void Press(string combo)
         {

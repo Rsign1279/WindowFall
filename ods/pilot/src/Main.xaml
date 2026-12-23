@@ -1,0 +1,79 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WindowFall Pilot" Width="1040" Height="700" MinWidth="820" MinHeight="560" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Base}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Grid x:Name="Root">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="244"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+    <DockPanel Margin="12,0,0,12">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="64" Margin="12,0,0,0">
+        <Path Data="M0,0 L0,20 L5.4,14.8 L13.9,14.6 Z" Fill="{DynamicResource Pilot}" Stroke="{DynamicResource Text}" StrokeThickness="1.2" StrokeLineJoin="Round" VerticalAlignment="Center"/>
+        <TextBlock Text="Pilot" FontFamily="{StaticResource Display}" FontSize="22" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" Margin="10,0,0,0"/></StackPanel>
+      <Button x:Name="NewTask" DockPanel.Dock="Top" Content="New task" Margin="0,0,0,18"/>
+      <Button x:Name="SettingsButton" DockPanel.Dock="Bottom" Style="{StaticResource Row}" Height="48"><DockPanel>
+        <TextBlock DockPanel.Dock="Left" Text="&#xE713;" FontFamily="{StaticResource Icons}" FontSize="16" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <StackPanel><TextBlock Text="Settings"/><TextBlock x:Name="AccountLine" FontSize="12" Foreground="{DynamicResource Muted}"/></StackPanel></DockPanel></Button>
+      <TextBlock x:Name="NoHistory" DockPanel.Dock="Top" Text="Tasks you give Pilot are listed here." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="12,0"/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Tasks"/></ScrollViewer>
+    </DockPanel>
+
+    <Border Grid.Column="1" Margin="12,12,12,12" CornerRadius="16" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1"><Grid>
+      <StackPanel x:Name="Caption" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Panel.ZIndex="5">
+        <Button x:Name="MinButton" Style="{StaticResource Icon}" Content="&#xE921;" FontSize="11" AutomationProperties.Name="Minimise"/>
+        <Button x:Name="MaxButton" Style="{StaticResource Icon}" Content="&#xE922;" FontSize="11" AutomationProperties.Name="Maximise"/>
+        <Button x:Name="CloseButton" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="11" AutomationProperties.Name="Close"/></StackPanel>
+
+      <Grid x:Name="Work" Margin="44,0,44,26" MaxWidth="820">
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+        <Grid x:Name="Home"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+          <StackPanel Margin="0,50,0,22">
+            <TextBlock Text="What should your PC do?" FontFamily="{StaticResource Display}" FontSize="38" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal"/>
+            <TextBlock x:Name="KeyLine" Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <DockPanel Grid.Row="1" Margin="0,0,0,22">
+            <WrapPanel x:Name="Ideas" DockPanel.Dock="Bottom" Margin="0,16,0,-8"/>
+            <TextBlock x:Name="ViewTitle" DockPanel.Dock="Bottom" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,10,0,0"/>
+            <Border x:Name="View" Background="{DynamicResource Base}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10"/>
+          </DockPanel>
+        </Grid>
+
+        <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,44,-20,16" Padding="0,0,20,0" Visibility="Collapsed"><StackPanel x:Name="Log"/></ScrollViewer>
+
+        <Border x:Name="SignInCard" Grid.Row="1" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,12" Visibility="Collapsed"><DockPanel>
+          <Button x:Name="SignInButton" DockPanel.Dock="Right" Style="{StaticResource Primary}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+          <StackPanel><TextBlock x:Name="SignInTitle" FontSize="15" FontWeight="SemiBold"/><TextBlock x:Name="SignInText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"/></StackPanel></DockPanel></Border>
+
+        <Border x:Name="Composer" Grid.Row="2" Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="14" Padding="18,8,8,8"><Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="Hint" Text="Tell Pilot what to do" FontSize="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" IsHitTestVisible="False" Margin="4,0,0,0"/>
+          <TextBox x:Name="Input" FontSize="16" MinHeight="40" MaxLines="6" TextWrapping="Wrap" VerticalContentAlignment="Center" MaxLength="4000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Task for Pilot"/>
+          <Button x:Name="Mic" Grid.Column="1" Style="{StaticResource Icon}" Width="40" Height="40" Content="&#xE720;" VerticalAlignment="Bottom" Margin="8,0,4,0"/>
+          <Button x:Name="Go" Grid.Column="2" Style="{StaticResource Primary}" Content="Start" Height="40" VerticalAlignment="Bottom"/></Grid></Border>
+      </Grid>
+
+      <ScrollViewer x:Name="SettingsPage" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed" Margin="0,48,4,8"><StackPanel Margin="44,0,40,32" MaxWidth="640" HorizontalAlignment="Left" Width="600">
+        <TextBlock Text="Settings" FontFamily="{StaticResource Display}" FontSize="30" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" Margin="0,0,0,22"/>
+        <DockPanel Margin="0,0,0,24"><Button x:Name="AccountButton" DockPanel.Dock="Right" VerticalAlignment="Center"/><StackPanel><TextBlock Text="Claude account" FontWeight="SemiBold"/><TextBlock x:Name="AccountText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,3,16,0"/></StackPanel></DockPanel>
+        <TextBlock Text="Claude model" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Model0" GroupName="m" Style="{StaticResource Choice}" Content="Haiku, quickest"/><RadioButton x:Name="Model1" GroupName="m" Style="{StaticResource Choice}" Content="Sonnet, balanced"/><RadioButton x:Name="Model2" GroupName="m" Style="{StaticResource Choice}" Content="Opus, smartest"/></UniformGrid></Border>
+        <TextBlock Text="How fast Pilot moves" FontWeight="SemiBold" Margin="0,22,0,8"/>
+        <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Speed0" GroupName="s" Style="{StaticResource Choice}" Content="Easy to follow"/><RadioButton x:Name="Speed1" GroupName="s" Style="{StaticResource Choice}" Content="Balanced"/><RadioButton x:Name="Speed2" GroupName="s" Style="{StaticResource Choice}" Content="Fast"/></UniformGrid></Border>
+        <Grid Margin="0,22,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <StackPanel><TextBlock Text="Pilot's cursor" FontWeight="SemiBold" Margin="0,0,0,6"/><StackPanel x:Name="Swatches" Orientation="Horizontal"/></StackPanel>
+          <StackPanel Grid.Column="2"><TextBlock Text="Theme" FontWeight="SemiBold" Margin="0,0,0,8"/><Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Theme0" GroupName="t" Style="{StaticResource Choice}" Content="Windows"/><RadioButton x:Name="Theme1" GroupName="t" Style="{StaticResource Choice}" Content="Light"/><RadioButton x:Name="Theme2" GroupName="t" Style="{StaticResource Choice}" Content="Dark"/></UniformGrid></Border></StackPanel></Grid>
+        <TextBlock Text="Where the bar sits" FontWeight="SemiBold" Margin="0,22,0,8"/>
+        <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Place0" GroupName="p" Style="{StaticResource Choice}" Content="Top left"/><RadioButton x:Name="Place1" GroupName="p" Style="{StaticResource Choice}" Content="Top middle"/><RadioButton x:Name="Place2" GroupName="p" Style="{StaticResource Choice}" Content="Top right"/></UniformGrid></Border>
+        <TextBlock Text="Hold to talk" FontWeight="SemiBold" Margin="0,22,0,2"/><TextBlock Text="Tap the key twice for hands-free. Tap twice again, or say “stop listening”, to end it." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
+        <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Talk0" GroupName="k" Style="{StaticResource Choice}" Content="Right Ctrl"/><RadioButton x:Name="Talk1" GroupName="k" Style="{StaticResource Choice}" Content="Right Shift"/><RadioButton x:Name="Talk2" GroupName="k" Style="{StaticResource Choice}" Content="F8"/><RadioButton x:Name="Talk3" GroupName="k" Style="{StaticResource Choice}" Content="Off"/></UniformGrid></Border>
+        <TextBlock Text="Standing instructions" FontWeight="SemiBold" Margin="0,22,0,2"/><TextBlock Text="Pilot reads these before every task, for example which browser or folders you use." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
+        <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="12,10"><TextBox x:Name="Instructions" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="150" MaxLength="4000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Standing instructions"/></Border>
+        <CheckBox x:Name="OnlyByName" Style="{StaticResource Switch}" Content="In hands-free, only listen when I start with “Pilot”" Margin="0,16,0,0"/>
+        <CheckBox x:Name="Speak" Style="{StaticResource Switch}" Content="Read answers aloud when I speak to Pilot"/>
+        <DockPanel x:Name="SpeechRow" Margin="0,4,0,8"><Button x:Name="SpeechButton" DockPanel.Dock="Right" Content="Open setting" VerticalAlignment="Center" Margin="16,0,0,0"/><StackPanel><TextBlock Text="Understand my voice better"/><TextBlock Text="Turn on online speech recognition in Windows. Your voice then goes to Microsoft." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/></StackPanel></DockPanel>
+        <CheckBox x:Name="EveryStep" Style="{StaticResource Switch}" Content="Ask me before every step"/>
+        <CheckBox x:Name="Startup" Style="{StaticResource Switch}" Content="Start with Windows"/>
+        <DockPanel Margin="0,14,0,0"><Button x:Name="ClearHistory" DockPanel.Dock="Right" Content="Delete all"/><TextBlock Text="Task history on this PC" VerticalAlignment="Center"/></DockPanel>
+      </StackPanel></ScrollViewer>
+    </Grid></Border>
+  </Grid>
+</Window>

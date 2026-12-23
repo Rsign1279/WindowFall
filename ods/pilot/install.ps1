@@ -22,9 +22,12 @@ New-Item -ItemType Directory -Force -Path $target | Out-Null
 Copy-Item -LiteralPath $built -Destination $exe -Force
 Remove-Item -LiteralPath (Split-Path -Parent $built) -Recurse -Force
 
+# The taskbar takes its icon from the shortcut. A file of its own avoids the copy Windows keeps from an older version.
+$icon = Join-Path $target 'pilot.ico'
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src\pilot.ico') -Destination $icon -Force
 $shell = New-Object -ComObject WScript.Shell
 foreach ($path in $links) {
-    $link = $shell.CreateShortcut($path); $link.TargetPath = $exe; $link.WorkingDirectory = $target; $link.Description = 'Tell your PC what to do'; $link.Save()
+    $link = $shell.CreateShortcut($path); $link.TargetPath = $exe; $link.WorkingDirectory = $target; $link.Description = 'Tell your PC what to do'; $link.IconLocation = $icon; $link.Save()
 }
 Write-Host "WindowFall Pilot is installed in $target" -ForegroundColor Green
 if (-not $NoLaunch) { Start-Process -FilePath $exe }

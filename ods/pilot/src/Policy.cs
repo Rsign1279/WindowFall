@@ -15,10 +15,8 @@ namespace WindowFall.Pilot
         public static Ruling Refuse(string r) { return new Ruling { Verdict = Verdict.Refuse, Reason = r }; }
     }
 
-    public class Step { public string Why = "", Action = "", Text = ""; public int Target; }
-
     // Facts about the step, read from Windows and not from the model.
-    public class StepContext { public string Task = "", Process = "", WindowTitle = "", Written = ""; public Element Target, Focus; }
+    public class StepContext { public string Task = "", Process = "", WindowTitle = "", Written = ""; public bool Own; public Element Target, Focus; }
 
     public static class Policy
     {
@@ -50,26 +48,37 @@ namespace WindowFall.Pilot
         {
             switch (s.Action)
             {
-                case "look": case "wait": case "ask": case "done": case "switch": case "scroll": return Ruling.Allow();
+                case "files": case "look": case "wait": case "ask": case "done": case "switch": case "scroll": case "hover": case "point": case "point_at": return Ruling.Allow();
                 case "powershell": return Ruling.Ask("This runs a command on your PC.");
                 case "open": return Open(s, c);
                 case "click": case "double_click": case "right_click": case "click_at": return Click(c.Target, c);
+                case "drag": return Drag(c);
                 case "type": case "append": return Type(s, c);
                 case "key": return Key(s, c);
                 default: return Ruling.Refuse("Unknown action: " + s.Action);
             }
         }
 
+        // Saving writes a file the owner may not want, or over one they do.
+        static bool UnaskedSave(StepContext c) { return !Regex.IsMatch(c.Task, @"\b(save|saved|saving|store|export|download|file)\b", Loose); }
+
         static Ruling Click(Element e, StepContext c)
         {
             if (e == null) return Ruling.Ask("Pilot cannot tell what is at this spot.");
             if (IsShell(c)) return Ruling.Ask("This is a system or command window.");
             if (c.Process == "CalculatorApp") return Ruling.Allow(); // Clear and Delete only affect the sum
+            if ((e.Kind == "Button" || e.Kind == "MenuItem" || e.Kind == "SplitButton") && Regex.IsMatch(e.Name, @"^save\b", Loose) && UnaskedSave(c)) return Ruling.Ask("You did not ask to save this.");
             if (!Fields.Contains(e.Kind) && Risky.IsMatch(e.Name)) return Ruling.Ask("This button may be hard to undo.");
             if (Controls.Contains(e.Kind) && string.IsNullOrWhiteSpace(e.Name)) return Ruling.Ask("This control has no name, so Pilot cannot tell what it does.");
             if (Controls.Contains(e.Kind) && Settings.Contains(c.Process) && !Regex.IsMatch(e.Name, "^(back|close|minimi[sz]e|maximi[sz]e|restore|open navigation|search.*)$", Loose))
                 return Ruling.Ask("This can change a Windows setting.");
             return Ruling.Allow();
+        }
+
+        static Ruling Drag(StepContext c)
+        {
+            if (IsShell(c) || Settings.Contains(c.Process)) return Ruling.Ask("This drags in a system window.");
+            return c.Process.Equals("explorer", StringComparison.OrdinalIgnoreCase) ? Ruling.Ask("Dragging here can move files.") : Ruling.Allow();
         }
 
         static Ruling Type(Step s, StepContext c)
@@ -93,6 +102,7 @@ namespace WindowFall.Pilot
             if (c.Focus != null && c.Focus.Password && (k.Count == 1 && k[0].Length == 1 || combo == "ctrl+v")) return Ruling.Refuse("Pilot never types into password fields.");
             if (IsShell(c)) return Ruling.Ask("This presses keys in a system or command window.");
             if (k.Contains("delete") || combo == "alt+f4" || combo == "ctrl+w" || combo == "ctrl+f4" || combo == "ctrl+d") return Ruling.Ask("These keys can close or delete something.");
+            if ((combo == "ctrl+s" || combo == "ctrl+shift+s") && UnaskedSave(c)) return Ruling.Ask("You did not ask to save this.");
             if (k.Contains("enter") && k.Count > 1 && !k.Contains("shift")) return Ruling.Ask("These keys often send or submit.");
             if (combo != "enter" && combo != "space") return Ruling.Allow();
             if (c.Focus != null && !Fields.Contains(c.Focus.Kind)) return Click(c.Focus, c); // presses the focused button
@@ -103,6 +113,7 @@ namespace WindowFall.Pilot
         static Ruling Open(Step s, StepContext c)
         {
             string t = s.Text.Trim(); Uri u;
+            if (t == "https://www.google.com/search" || t.StartsWith("https://www.google.com/search?q=", StringComparison.OrdinalIgnoreCase)) return Ruling.Allow(); // a plain web search
             bool path = Regex.IsMatch(t, @"^([a-z]:[\\/]|\\\\)", Loose);
             if (path)
             {
@@ -110,9 +121,11 @@ namespace WindowFall.Pilot
                 string ext = System.IO.Path.GetExtension(t);
                 return System.IO.Directory.Exists(t) || Documents.Contains(ext) ? Ruling.Allow() : Ruling.Ask("Opening this file can run a program.");
             }
+            if (Regex.IsMatch(t, "^ms-settings:[a-z-]*$", Loose)) return Ruling.Allow(); // only shows a Settings page
             if (Regex.IsMatch(t, "^[a-z][a-z0-9+.-]+:", Loose))
             {
                 if (!Uri.TryCreate(t, UriKind.Absolute, out u) || (u.Scheme != "https" && u.Scheme != "http")) return Ruling.Refuse("Pilot only opens http and https addresses.");
+                if (c.Own && u.Scheme == "https") return Ruling.Allow(); // Quick.cs built it from its own list and the owner's words
                 string host = u.Host.ToLowerInvariant(); if (host.StartsWith("www.")) host = host.Substring(4);
                 bool named = Regex.IsMatch(c.Task, @"(?<![\w-])(www\.)?" + Regex.Escape(host) + @"(?![\w-]|\.\w)", Loose);
                 return named && u.Query.Length == 0 && u.UserInfo.Length == 0 ? Ruling.Allow() : Ruling.Ask("You did not name this exact address in your task.");
@@ -148,8 +161,12 @@ namespace WindowFall.Pilot
                 case "append": return "Add to " + on + app + ": " + s.Text;
                 case "key": return "Press " + s.Text + app;
                 case "scroll": return "Scroll " + s.Text;
+                case "hover": return "Move over " + on + app;
+                case "drag": return "Drag from " + on + app;
+                case "point": case "point_at": return "Point at " + on + app;
                 case "look": return "Look at the window";
                 case "powershell": return "Run: " + s.Text;
+                case "files": return "Search files: " + s.Text;
                 case "wait": return "Wait a moment";
                 default: return s.Text;
             }
