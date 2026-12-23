@@ -86,7 +86,11 @@ jobs:
       - name: Audit the locked production distributions
         run: |
           python -m pip install 'pip-audit==2.10.1'
-          python -m pip_audit --require-hashes -r "ods/extensions/services/$SERVICE/requirements.lock"
+          accepted=()
+          # Pillow 13.0.0 can crash in ImageMath division (CVE-2026-137940). There is no
+          # fixed release yet and WindowFall does not use ImageMath. Remove this once there is.
+          if [ "$SERVICE" = dashboard-api ]; then accepted=(--ignore-vuln GHSA-rr9w-vmjp-9cg9); fi
+          python -m pip_audit --require-hashes "${accepted[@]}" -r "ods/extensions/services/$SERVICE/requirements.lock"
       - name: Build the production Dockerfile and check its installed environment
         run: |
           context="ods/extensions/services/$SERVICE"
