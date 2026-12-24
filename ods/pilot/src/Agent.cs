@@ -38,14 +38,14 @@ namespace WindowFall.Pilot
         byte[] picture; Native.RECT area; IntPtr pictured;
         public Agent(Settings s, IBrain b, IHost h) { settings = s; brain = b; host = h; }
         public void Forget() { earlier = ""; }
-        public bool WasQuick { get; private set; } bool failed; string lastScroll; DateTime scrolled;
+        public bool WasQuick { get; private set; } bool failed, ranAll, changed; string unsure; string lastScroll; DateTime scrolled;
 
         public string Run(string task, CancellationToken ct)
         {
             news.Clear(); written = ""; wanted = task; picture = null; WasQuick = false;
-            var quick = Quick.Parse(task); string pointing = Regex.IsMatch(task, @"\b(this|that|here|these|those)\b", RegexOptions.IgnoreCase) ? UnderPointer() : "";
+            var quick = Quick.Parse(task); if (quick != null && quick.Answer != null) { WasQuick = false; return Finish(task, quick.Answer); } string pointing = Regex.IsMatch(task, @"\b(this|that|here|these|those)\b", RegexOptions.IgnoreCase) ? UnderPointer() : "";
             if (quick != null) { string done = RunQuick(task, quick, ct); if (done != null) return done; }
-            brain.Reset(); news.Append(pointing);
+            brain.Reset(); news.Append(pointing); var log = new StringBuilder();
             var seen = new Dictionary<string, int>(); int unusable = 0; string before = null; bool acted = false;
             for (int turn = 1; turn <= MaxTurns; turn++)
             {
@@ -55,8 +55,13 @@ namespace WindowFall.Pilot
                 if (picture == null && snap.Active != null && snap.Elements.Count < 4 && !snap.Locked) TryPicture(snap.Active);
                 if (acted && before == snap.Screen) news.AppendLine("(The screen looks the same as before these steps.)");
                 TakeAdded(); host.Status("Thinking");
-                var plan = Plan.Parse(brain.Ask(Message(turn == 1 ? task : null, snap), picture, ct));
-                news.Clear(); before = snap.Screen; acted = false;
+                string reply; log.Append(news);
+                try { reply = brain.Ask(Message(turn == 1 ? task : null, snap), picture, ct); }
+                catch (SlowException) // the connection hung: once more from the start, with everything that was done so far
+                {
+                    host.Status("Thinking"); news.Clear(); news.Append(log); reply = brain.Ask(Message(task, snap), picture, ct);
+                }
+                var plan = Plan.Parse(reply); news.Clear(); before = snap.Screen; acted = false;
                 if (plan == null)
                 {
                     if (++unusable == 3) return Finish(task, "I stopped because the answers I got were not usable. Try again, or pick another model in Settings.");
@@ -79,14 +84,39 @@ namespace WindowFall.Pilot
                 }
                 if (plan.Say.Length > 0) host.Say(plan.Say);
                 acted = RunSteps(task, plan, snap, false, ct);
+                if (plan.Done.Length > 0 && ranAll)
+                {
+                    string doubt = Doubt(plan, snap); if (doubt == null && !TakeAdded()) return Finish(task, plan.Done);
+                    if (doubt != null) news.AppendLine("(The task is not over yet: " + doubt + ")");
+                }
             }
             return Finish(task, "I stopped after " + MaxTurns + " rounds. Tell me to continue if it was going well.");
         }
 
+        // Why the task may not be finished although every step ran, or null when all of it can be confirmed here.
+        string Doubt(Plan plan, Snapshot before)
+        {
+            if (unsure != null) return unsure;
+            if (plan.Steps.Any(s => s.Action == "look" || s.Action == "files" || s.Action == "point_at" && picture == null)) return "read the result first.";
+            if (!plan.Steps.Any(s => Unproven(s.Action))) return null;
+            var now = Desktop.Observe(3000); if (!changed && now.Screen == before.Screen) return "nothing changed on the screen.";
+            foreach (var s in plan.Steps.Where(s => s.Action == "click"))
+            {
+                var old = before.Find(s.Target); if (old == null || old.State.Length == 0) continue; var same = now.Elements.Where(e => e.Kind == old.Kind && e.Name == old.Name).ToList();
+                if (same.Count == 1 && same[0].State == old.State && now.Active != null && before.Active != null && now.Active.Handle == before.Active.Handle) return "\"" + old.Label + "\" is still " + old.State + ".";
+            }
+            var known = new HashSet<string>(before.Screen.Split('\n').Select(Unnumbered)); string trouble = now.Screen.Split('\n').Select(Unnumbered).FirstOrDefault(l => !known.Contains(l) && Trouble.IsMatch(l) && l.Length < 260);
+            return trouble == null ? null : "this appeared: " + trouble.Trim();
+        }
+        // Steps that say nothing about whether they worked. The others are checked while they run.
+        static bool Unproven(string a) { return a == "click" || a == "double_click" || a == "right_click" || a == "click_at" || a == "drag" || a == "key"; }
+        static readonly Regex Trouble = new Regex(@"\b(error|failed|failure|could ?n[o'’]t|cannot|can['’]t|unable|denied|not found|went wrong|try again|are you sure|unsaved|save changes|required|invalid|confirm)\b", RegexOptions.IgnoreCase);
+        static string Unnumbered(string line) { return Regex.Replace(line, @"^\[\d+\] ", ""); }
+
         // True when something was done that should have changed the screen.
         bool RunSteps(string task, Plan plan, Snapshot snap, bool own, CancellationToken ct)
         {
-            failed = false; bool acted = false, hadPicture = picture != null, looked = false, unseen = false;
+            failed = ranAll = changed = false; unsure = null; int ran = 0; var look = own ? null : Native.Glance(); bool acted = false, hadPicture = picture != null, looked = false, unseen = false;
             for (int i = 0; i < plan.Steps.Count; i++)
             {
                 var step = plan.Steps[i];
@@ -108,19 +138,20 @@ namespace WindowFall.Pilot
                 catch (PilotException e) { result = "failed: " + e.Message; ok = false; }
                 news.AppendLine(Desktop.Short(what, 200) + " -> " + result);
                 host.StepDone(what, result, ok);
-                failed |= !ok; acted |= ok && Changes(step.Action);
+                failed |= !ok; acted |= ok && Changes(step.Action); if (ok) ran++; if (result.StartsWith("ok, but") || result.StartsWith("started ") || result.StartsWith("exit code") || result.Contains("\nErrors: ")) unsure = "check the last step.";
                 if (!ok) { if (i < plan.Steps.Count - 1) news.AppendLine("(The remaining steps were skipped.)"); break; }
                 if (step.Action == "look") break;
             }
             if (!looked) picture = null;
-            if (acted && !own) ct.WaitHandle.WaitOne(settings.SettleMs);
+            ranAll = ran == plan.Steps.Count; bool over = ranAll && plan.Done.Length > 0 && !plan.Steps.Any(s => Unproven(s.Action)); // nothing left to look at
+            if (acted && !own && !over) changed = Desktop.Settle(look, 420, 900);
             return acted;
         }
 
         static bool HoldsText(WindowInfo w)
         {
             if (w == null || !Native.Activate(w.Handle)) return false;
-            for (int i = 0; i < 10; i++) { string t = Desktop.FocusedText(); if (t != null) { if (t.Trim().Length > 0) return true; if (i > 2) return false; } Thread.Sleep(100); } // a restored file can appear a moment later
+            for (int i = 0; i < 14; i++) { string t = Desktop.FocusedText(); if (t != null) { if (t.Trim().Length > 0) return true; if (i > 4) return false; } Thread.Sleep(60); } // a restored file can appear a moment later
             return false;
         }
 
@@ -130,16 +161,13 @@ namespace WindowFall.Pilot
             var steps = q.Steps; var windows = Desktop.Windows(); var snap = new Snapshot { Windows = windows, Active = Desktop.Front() }; string done = q.Done;
             if (q.Again) { if (lastScroll == null || (DateTime.Now - scrolled).TotalSeconds > 15) return null; steps = new List<Step> { new Step { Action = "scroll", Text = lastScroll } }; }
             if (q.KeepScrolling != 0) return KeepScrolling(q, snap.Active, ct);
-            if (q.Window != null)
+            if (q.App != null)
             {
-                string name = q.Window.ToLowerInvariant(); int i = windows.FindIndex(w => w.Process.ToLowerInvariant() == name || (" " + w.Title.ToLowerInvariant() + " ").Contains(" " + name + " "));
-                if (i >= 0) { steps = new List<Step> { new Step { Action = "switch", Target = i + 1 } }; done = "Switched to " + q.Window + "."; }
-            }
-            if (q.App != null && steps.Count == 0)
-            {
-                var app = Desktop.FindApp(q.App); string site = Quick.SiteNamed(q.App); bool exact = app != null && app.Value.Key.Equals(q.App, StringComparison.OrdinalIgnoreCase);
-                if (app == null && site == null) return null;
-                steps = new List<Step> { new Step { Action = "open", Text = site != null && !exact ? site : app.Value.Key } }; done = "Opened " + (site != null && !exact ? q.App : app.Value.Key) + ".";
+                var app = Apps.Find(q.App); string site = q.OnlyApp ? null : Quick.SiteNamed(q.App); if (app != null && site != null && Apps.Flat(app.Name) != Apps.Flat(q.App)) app = null; // "open Google" is the site, not Google Chrome
+                int i = q.Window == null ? -1 : Apps.WindowOf(q.Window, app == null ? null : app.Name, windows); if (i < 0 && q.Window != null && app == null && site == null) i = Apps.Mentions(q.Window, windows);
+                if (i < 0 && app == null && site == null) return null;
+                steps = new List<Step> { i >= 0 ? new Step { Action = "switch", Target = i + 1 } : new Step { Action = "open", Text = app != null ? app.Name : site } };
+                done = (i >= 0 ? "Switched to " : "Opened ") + (app != null ? app.Name : q.App) + ".";
             }
             if (q.Click != null)
             {
@@ -147,7 +175,13 @@ namespace WindowFall.Pilot
                 if (hits.Count != 1) return null; // none or several: Claude picks
                 steps = new List<Step> { new Step { Action = "click", Target = hits[0].Id } }; done = "Clicked " + hits[0].Name + ".";
             }
-            host.Say(done == "Done." ? "On it" : done.TrimEnd('.')); RunSteps(task, new Plan { Steps = steps }, snap, true, ct); if (failed) return null;
+            if (q.Close != null)
+            {
+                var app = q.Close == "" ? null : Apps.Find(q.Close); int i = q.Close == "" ? (snap.Active == null ? -1 : windows.FindIndex(w => w.Handle == snap.Active.Handle)) : Apps.WindowOf(q.Close, app == null ? null : app.Name, windows);
+                if (i < 0) return null; steps = new List<Step> { new Step { Action = "close", Target = i + 1 } }; done = "Closed " + (q.Close == "" ? Desktop.Short(windows[i].Title, 60) : app != null ? app.Name : q.Close) + ".";
+            }
+            host.Say(done == "Done." ? "On it" : done.TrimEnd('.')); RunSteps(task, new Plan { Steps = steps }, snap, true, ct); if (failed || (steps[0].Action == "close" && unsure != null)) return null;
+            if (steps[0].Action == "open" && slow) done = done.Replace("Opened ", "I started ").TrimEnd('.') + ", but its window has not appeared yet.";
             if (steps[0].Action == "scroll") { lastScroll = steps[0].Text; scrolled = DateTime.Now; }
             news.Clear(); WasQuick = true; return Finish(task, done);
         }
@@ -192,7 +226,8 @@ namespace WindowFall.Pilot
             {
                 b.AppendLine("Now: " + DateTime.Now.ToString("dddd d MMMM yyyy HH:mm", CultureInfo.InvariantCulture) + ". Home folder: " + Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
                 if (earlier.Length > 0) b.AppendLine(earlier);
-                b.AppendLine().AppendLine("TASK: " + task);
+                b.AppendLine().AppendLine("APPS: " + Desktop.Short(string.Join(", ", Apps.Names()), 5000));
+                b.AppendLine().AppendLine("TASK: " + task); string heard = Apps.Heard(task, Apps.Names()); if (heard.Length > 0) b.AppendLine(heard);
             }
             if (news.Length > 0) b.AppendLine("SINCE LAST TIME:").Append(news);
             b.AppendLine().AppendLine("WINDOWS:").AppendLine(s.WindowList()).AppendLine();
@@ -201,7 +236,7 @@ namespace WindowFall.Pilot
             return b.ToString();
         }
 
-        static bool Changes(string a) { return a != "look" && a != "wait" && a != "powershell" && a != "files" && a != "switch" && a != "point" && a != "point_at"; }
+        static bool Changes(string a) { return a != "look" && a != "wait" && a != "powershell" && a != "files" && a != "switch" && a != "point" && a != "point_at" && a != "system"; }
         static bool Clicks(string a) { return a == "click" || a == "double_click" || a == "right_click" || a == "hover" || a == "point"; }
         static bool Writes(string a) { return a == "type" || a == "append"; }
         static bool AtCursor(Step s) { return s.Target == 0 && Writes(s.Action); }
@@ -211,7 +246,8 @@ namespace WindowFall.Pilot
         StepContext Context(string task, Step step, Snapshot snap, bool hasPicture)
         {
             var c = new StepContext { Task = wanted, Written = written };
-            if (snap.Active != null) { c.Process = snap.Active.Process; c.WindowTitle = snap.Active.Title; }
+            if (step.Action == "close") { if (step.Target >= 1 && step.Target <= snap.Windows.Count) { c.Process = snap.Windows[step.Target - 1].Process; c.WindowTitle = snap.Windows[step.Target - 1].Title; } }
+            else if (snap.Active != null) { c.Process = snap.Active.Process; c.WindowTitle = snap.Active.Title; }
             if (NeedsTarget(step)) c.Target = snap.Find(step.Target);
             if (Spots(step) && hasPicture) { int x, y; if (Spot(step.Text.Split(' ')[0], area, out x, out y)) c.Target = Desktop.At(x, y); }
             if ((step.Action == "key" || AtCursor(step)) && snap.Active != null) { Native.Activate(snap.Active.Handle); c.Focus = Desktop.Focused(); }
@@ -233,7 +269,7 @@ namespace WindowFall.Pilot
             if (Spots(step) && !hasPicture) throw new PilotException("use look first, then give positions in the next reply.");
             var rule = Policy.Check(step, c);
             if (rule.Verdict == Verdict.Refuse) throw new PilotException(rule.Reason);
-            if (rule.Verdict == Verdict.Ask || (settings.AskEveryStep && Changes(step.Action)))
+            if ((rule.Verdict == Verdict.Ask && !settings.FullAccess) || (settings.AskEveryStep && Changes(step.Action)))
             {
                 bool yes = host.Approve(what, rule.Reason); ct.ThrowIfCancellationRequested();
                 if (!yes) throw new PilotException("the owner said no to this. Do not do it in any other way either. Go on without it, or finish and say what was not done.");
@@ -243,7 +279,8 @@ namespace WindowFall.Pilot
             {
                 case "files": return "found: " + Files.Search(step.Text, ct);
                 case "powershell": return Command(step.Text, ct);
-                case "wait": ct.WaitHandle.WaitOne(1500); return "ok";
+                case "system": return Dial.Do(step.Text);
+                case "wait": if (justOpened) { justOpened = false; Desktop.Settle(Native.Glance(), 250, 1500); } else ct.WaitHandle.WaitOne(1500); return "ok"; // a new app's window is already there
                 case "look":
                     if (snap.Active == null) throw new PilotException("no window is open.");
                     TryPicture(snap.Active); if (picture == null) throw new PilotException("Windows could not capture this window.");
@@ -254,7 +291,8 @@ namespace WindowFall.Pilot
                     if (!Spot(bits[0], area, out px, out py)) throw new PilotException("give text as x,y and a note, with numbers from 0 to 1000.");
                     host.PointOut(new Rect(px - 26, py - 26, 52, 52), bits.Length > 1 ? bits[1] : ""); return "ok, the owner sees it";
             }
-            host.WaitForOwner(); ct.ThrowIfCancellationRequested(); host.ClearPoint();
+            if (!c.Own || (step.Action != "open" && step.Action != "switch" && step.Action != "close")) host.WaitForOwner(); // opening what the owner just named does not need the mouse
+            ct.ThrowIfCancellationRequested(); host.ClearPoint(); justOpened = false;
             if (step.Action == "open") return Open(step.Text.Trim());
             if (step.Action == "switch")
             {
@@ -262,9 +300,14 @@ namespace WindowFall.Pilot
                 if (!Native.Activate(snap.Windows[step.Target - 1].Handle)) throw new PilotException("Windows did not bring it to the front.");
                 return "ok";
             }
+            if (step.Action == "close")
+            {
+                if (step.Target < 1 || step.Target > snap.Windows.Count) throw new PilotException("there is no window " + step.Target + ".");
+                var gone = snap.Windows[step.Target - 1]; if (Native.Close(gone.Handle)) return "ok"; Native.Activate(gone.Handle); return "ok, but it is still open. It may be asking something.";
+            }
             var w = snap.Active; if (w == null) throw new PilotException("no window is open.");
             if (!Native.Activate(w.Handle)) throw new PilotException("\"" + Desktop.Short(w.Title, 60) + "\" could not be brought to the front.");
-            if (step.Action == "key") { Native.Press(step.Text); Thread.Sleep(90); return "ok"; }
+            if (step.Action == "key") { Native.Press(step.Text); Thread.Sleep(45); return "ok"; }
             if (AtCursor(step)) { int cx, cy; if (Native.Caret(out cx, out cy) || Middle(c.Focus, out cx, out cy)) host.MoveTo(cx, cy); string old = Desktop.FocusedText(); return Write(step.Text, c, w, ct, old != null && old.Trim().Length == 0, old ?? ""); }
             int x, y;
             if (step.Action == "click_at")
@@ -300,17 +343,19 @@ namespace WindowFall.Pilot
         }
         string TypeInto(Step step, StepContext c, WindowInfo w, CancellationToken ct)
         {
-            Thread.Sleep(110); var focus = Desktop.Focused();
+            Thread.Sleep(60); var focus = Desktop.Focused();
             if (focus != null && focus.Password) throw new PilotException("Pilot never types into password fields. The owner has to do this part.");
-            Native.Press(step.Action == "type" ? "Ctrl+A" : "Ctrl+End");
+            StillFront(w); Native.Press(step.Action == "type" ? "Ctrl+A" : "Ctrl+End");
             return Write(step.Text, c, w, ct, step.Action == "type", c.Target.Value);
         }
+        // Keys go to whatever is in front, so this is checked right before they are pressed.
+        static void StillFront(WindowInfo w) { if (Native.Pid(Native.GetForegroundWindow()) != w.Pid) throw new PilotException("another window came to the front, so nothing was typed."); }
         // alone: nothing else is in the field, so it can be written again when it went wrong.
         string Write(string text, StepContext c, WindowInfo w, CancellationToken ct, bool alone, string old)
         {
             Func<bool> go = delegate { ct.ThrowIfCancellationRequested(); return Native.Pid(Native.GetForegroundWindow()) == w.Pid; };
             // Digits already on the display would join the new sum: 11 then 23*19= gives 1123*19.
-            if (Policy.IsWholeSum(text, c.Process)) { Native.Press("Esc"); Thread.Sleep(120); }
+            if (Policy.IsWholeSum(text, c.Process)) { StillFront(w); Native.Press("Esc"); Thread.Sleep(120); }
             host.Typing(text, text.Length * 9); Native.TypeText(text, Policy.SoftBreaks(c.Process), go); bool right = Arrived(text);
             if (!right && alone && c.Process != "CalculatorApp" && go())
             {
@@ -332,8 +377,10 @@ namespace WindowFall.Pilot
 
         static string Plain(string s) { return Regex.Replace(s, @"\s+", ""); }
 
-        static string Open(string text)
+        bool slow, justOpened;
+        string Open(string text)
         {
+            slow = justOpened = false;
             if (text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) { Desktop.Launch(new Uri(text).AbsoluteUri, ""); return "ok"; }
             if (text.StartsWith("ms-settings:", StringComparison.OrdinalIgnoreCase)) { Desktop.Launch(text, ""); return "ok"; }
             if (Path.IsPathRooted(text))
@@ -341,10 +388,9 @@ namespace WindowFall.Pilot
                 if (!File.Exists(text) && !Directory.Exists(text)) throw new PilotException("nothing exists at " + text);
                 Desktop.Launch(text, ""); return "ok";
             }
-            var app = Desktop.FindApp(text);
-            if (app == null) throw new PilotException("no installed app is called \"" + text + "\".");
-            Desktop.Launch("explorer.exe", "shell:AppsFolder\\" + app.Value.Value);
-            return "ok, opened " + app.Value.Key;
+            var app = Apps.Find(text);
+            if (app == null) throw new PilotException("no installed app is called \"" + text + "\". See APPS.");
+            slow = !Apps.Start(app); justOpened = !slow; return slow ? "started " + app.Name + ", but its window has not appeared yet" : "ok, opened " + app.Name;
         }
 
         static string Command(string command, CancellationToken ct)

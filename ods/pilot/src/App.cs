@@ -86,7 +86,7 @@ namespace WindowFall.Pilot
 
     class Controller : IHost
     {
-        const int HotShow = 1, HotStop = 2, OwnerPauseMs = 700;
+        const int HotShow = 1, HotStop = 2, OwnerPauseMs = 350;
         readonly Application app; readonly Forms.NotifyIcon tray; readonly HwndSource keys; readonly Claude claude; readonly Agent agent; readonly Ghost ghost; readonly Marker marker = new Marker();
         public readonly Settings Settings; public readonly History History; public readonly Voice Voice; public readonly MainView Main; public readonly OverlayView Bar;
         public TaskRecord Current; public bool Busy { get { return run != null; } } public bool Asking { get; private set; }
@@ -118,7 +118,7 @@ namespace WindowFall.Pilot
             var quiet = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; quiet.Tick += delegate { if (Voice.On && !talking && !Busy && (DateTime.Now - quietSince).TotalMinutes > 15) Voice.Stop(); }; quiet.Start();
             SystemEvents.UserPreferenceChanged += delegate { Later(delegate { if (Settings.Theme == "system") Restyle(); }); };
             claude.Saying = delegate(string t) { Later(delegate { if (Busy) Bar.Stream(t); }); }; Bar.Begin();
-            Main.Account(new Account { Installed = true, SignedIn = true }, false); CheckAccount();
+            Main.Account(new Account { Installed = true, SignedIn = true }, false); CheckAccount(); ThreadPool.QueueUserWorkItem(delegate { Apps.Names(); });
         }
 
         // Takes the first Ctrl+Alt shortcut that no other app uses.
@@ -224,6 +224,7 @@ namespace WindowFall.Pilot
             doing = "Working"; run = new CancellationTokenSource(); var ct = run.Token; Note("you", text); Main.Select(Current); Main.Refresh();
             Main.Hide(); Bar.Started(); Bar.Set(Face.Working, Quick.Parse(text) == null ? "Looking at your screen" : "On it"); Bar.Open(false);
             string result, kind = "answer";
+            Native.timeBeginPeriod(1); // short waits are really short
             try { owner = new Owner(delegate { Later(Stop); }); ghost.Show(); result = await Task.Run(delegate { return agent.Run(text, ct); }); }
             catch (OperationCanceledException) { result = "Stopped."; kind = "stopped"; }
             catch (SignInException) { result = "Pilot is not signed in to Claude. Open the Pilot window and choose Sign in."; kind = "problem"; CheckAccount(); }
@@ -233,12 +234,14 @@ namespace WindowFall.Pilot
                 File.AppendAllText(Settings.FileIn("errors.log"), DateTime.Now.ToString("s") + " " + e + "\r\n");
                 result = "Something went wrong: " + e.Message + " Details are in " + Settings.FileIn("errors.log"); kind = "problem";
             }
-            if (owner != null) owner.Dispose(); owner = null; ghost.Hide(); run.Dispose(); run = null; Asking = approving = false;
+            if (owner != null) owner.Dispose(); owner = null; ghost.Hide(); run.Dispose(); run = null; Asking = approving = false; Native.timeEndPeriod(1); if (account.SignedIn) { var renew = claude.Renewal(); ThreadPool.QueueUserWorkItem(delegate { try { renew(); } catch (PilotException) { } }); } // the next task reports a problem
             Note(kind, result); History.Save(); Bar.Set(Face.Answer, result); Bar.Open(false); Main.Refresh(); Bar.RestIn(10 + result.Length / 14);
             if (kind == "answer" && agent.WasQuick) { var record = Current; await Task.Delay(1500); if (!Busy && !Voice.On && !Bar.HasKeyboard && Current == record) Bar.Hide(); return; } // nothing to read, so it leaves by itself
             if (kind != "stopped" && spoken && Settings.Speak) Voice.Say(result);
         }
         public void Stop() { Voice.Quiet(); if (run != null) { run.Cancel(); answered.Set(); } }
+        // Only a click by the owner gets here.
+        public void AllowAlways() { Settings.FullAccess = true; Settings.AskEveryStep = false; Settings.Save(); Decide(true); }
         public void Decide(bool yes) { allowed = yes; answered.Set(); }
 
         // ---- IHost: called from the working thread ----

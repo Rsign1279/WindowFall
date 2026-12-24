@@ -55,7 +55,7 @@
         <TextBlock Text="Settings" FontFamily="{StaticResource Display}" FontSize="30" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" Margin="0,0,0,22"/>
         <DockPanel Margin="0,0,0,24"><Button x:Name="AccountButton" DockPanel.Dock="Right" VerticalAlignment="Center"/><StackPanel><TextBlock Text="Claude account" FontWeight="SemiBold"/><TextBlock x:Name="AccountText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,3,16,0"/></StackPanel></DockPanel>
         <TextBlock Text="Claude model" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Model0" GroupName="m" Style="{StaticResource Choice}" Content="Haiku, quickest"/><RadioButton x:Name="Model1" GroupName="m" Style="{StaticResource Choice}" Content="Sonnet, balanced"/><RadioButton x:Name="Model2" GroupName="m" Style="{StaticResource Choice}" Content="Opus, smartest"/></UniformGrid></Border>
+        <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Model0" GroupName="m" Style="{StaticResource Choice}" Content="Haiku, less accurate"/><RadioButton x:Name="Model1" GroupName="m" Style="{StaticResource Choice}" Content="Sonnet, best for Pilot"/><RadioButton x:Name="Model2" GroupName="m" Style="{StaticResource Choice}" Content="Opus, uses more"/></UniformGrid></Border>
         <TextBlock Text="How fast Pilot moves" FontWeight="SemiBold" Margin="0,22,0,8"/>
         <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Speed0" GroupName="s" Style="{StaticResource Choice}" Content="Easy to follow"/><RadioButton x:Name="Speed1" GroupName="s" Style="{StaticResource Choice}" Content="Balanced"/><RadioButton x:Name="Speed2" GroupName="s" Style="{StaticResource Choice}" Content="Fast"/></UniformGrid></Border>
         <Grid Margin="0,22,0,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="24"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -72,6 +72,8 @@
         <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="12,10"><TextBox x:Name="Instructions" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="150" MaxLength="4000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Standing instructions"/></Border>
         <CheckBox x:Name="OnlyByName" Style="{StaticResource Switch}" Content="In hands-free, only listen when I start with “Pilot”" Margin="0,16,0,0"/>
         <CheckBox x:Name="Speak" Style="{StaticResource Switch}" Content="Read answers aloud when I speak to Pilot"/>
+        <CheckBox x:Name="FullAccess" Style="{StaticResource Switch}" Content="Full access: never ask for permission"/>
+        <TextBlock Text="Pilot runs commands, sends, deletes and changes settings without asking. It still never types passwords or card numbers." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,64,6"/>
         <CheckBox x:Name="EveryStep" Style="{StaticResource Switch}" Content="Ask me before every step"/>
         <CheckBox x:Name="Startup" Style="{StaticResource Switch}" Content="Start with Windows"/>
         <DockPanel Margin="0,14,0,0"><Button x:Name="ClearHistory" DockPanel.Dock="Right" Content="Delete all"/><TextBlock Text="Task history on this PC" VerticalAlignment="Center"/></DockPanel>

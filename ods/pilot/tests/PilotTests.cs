@@ -97,6 +97,9 @@ namespace WindowFall.Pilot
             Is(null, Plan.Parse("{\"steps\":[" + string.Join(",", Enumerable.Repeat("{\"action\":\"wait\"}", 7)) + "]}"), "rejects a long plan");
             var p = Plan.Parse("```json\n{\"say\":\"Hi\",\"steps\":[{\"action\":\"click\",\"target\":3},{\"action\":\"key\",\"text\":\"Enter\"}]}\n```");
             Is("Hi 3 Enter", p.Say + " " + p.Steps[0].Target + " " + p.Steps[1].Text, "reads a fenced plan");
+            p = Plan.Parse("{\"done\":\"It is 5.\"}"); Is("done It is 5.", p.Steps[0].Action + " " + p.Steps[0].Text, "reads a bare answer"); Is("", p.Done, "a bare answer has no steps to check");
+            p = Plan.Parse("{\"say\":\"a } b\",\"steps\":[{\"action\":\"key\",\"text\":\"Esc\"}],\"done\":\"Closed.\"}\n\nWait: {\"steps\":[{\"action\":\"click\",\"target\":\"4\"}]}"); Is("click 4 ", p.Steps[0].Action + " " + p.Steps[0].Target + " " + p.Done, "takes the corrected plan");
+            Is("open https://a.b/", string.Join("", Plan.Parse("{\"steps\":[{\"action\":\"open\",\"target\":\"https://a.b/\"}]}").Steps.Select(s => s.Action + " " + s.Text)), "finds an address in the wrong place");
             string answer; bool bad;
             Is(false, Claude.Result("{\"type\":\"assistant\"}", out answer, out bad), "waits for the end of a reply");
             Is(true, Claude.Result("{\"type\":\"result\",\"is_error\":false,\"result\":\"ok\"}", out answer, out bad) && answer == "ok" && !bad, "reads a reply");
@@ -126,13 +129,42 @@ namespace WindowFall.Pilot
             Is(Verdict.Allow, Policy.Check(new Step { Action = "open", Text = "ms-settings:display" }, new StepContext()).Verdict, "opens a Settings page"); Is(Verdict.Refuse, Policy.Check(new Step { Action = "open", Text = "ms-settings:display?x=1" }, new StepContext()).Verdict, "opens only plain Settings pages");
         }
 
-        static string Q(string t) { var q = Quick.Parse(t); return q == null ? "ask" : q.Click != null ? "click " + q.Click : q.Window != null ? "window " + q.Window : q.App != null ? "app " + q.App : q.KeepScrolling != 0 ? "keep " + q.KeepScrolling + (q.Slowly ? " slowly" : "") : q.Again ? "again" : q.Steps[0].Action + " " + q.Steps[0].Text; }
+        static string Q(string t) { var q = Quick.Parse(t); return q == null ? "ask" : (q.OnlyApp ? "only " : "") + Q(q); }
+        static string Q(Quick q) { return q.Answer != null ? "answer" : q.Close != null ? "close " + q.Close : q.Click != null ? "click " + q.Click : q.Window != null ? "window " + q.Window : q.App != null ? "app " + q.App : q.KeepScrolling != 0 ? "keep " + q.KeepScrolling + (q.Slowly ? " slowly" : "") : q.Again ? "again" : q.Steps[0].Action + " " + q.Steps[0].Text; }
+        static void FindApps()
+        {
+            var have = new[] { "Hermes", "Grok Bot", "Uninstall Hermes", "Claude", "Claude Code Docs", "Google Chrome", "Microsoft Edge", "File Explorer", "Notepad", "Spotify", "Slack", "Steam", "Visual Studio Code", "Docker Desktop", "OBS Studio", "Paint", "Discord", "Telegram Desktop", "Windows PowerShell ISE", "Windows PowerShell", "Word", "ChatGPT" };
+            foreach (var p in new[] { "Hermes Agent|Hermes", "hermes|Hermes", "Hermies agent|Hermes", "Grokbot|Grok Bot", "Grok bot|Grok Bot", "Grockbot|Grok Bot", "Grock bot|Grok Bot", "grok|Grok Bot", "the Grok app|Grok Bot", "chrome|Google Chrome", "edge|Microsoft Edge", "note pad|Notepad", "Spotify app|Spotify", "visual studio|Visual Studio Code", "Docker|Docker Desktop", "OBS|OBS Studio", "telegram|Telegram Desktop", "powershell|Windows PowerShell", "chat GPT|ChatGPT", "Claude|Claude", "notepad.exe|Notepad",
+                "Claude Duet|", "my taxes|", "teams|", "photoshop|", "a|", "world|", "the app|" })
+            { var x = p.Split('|'); Is(x[1], Apps.Match(x[0], have) ?? "", "finds the app \"" + x[0] + "\""); }
+            Is("(Heard: \"what sap\" may be the app WhatsApp.)", Apps.Heard("get what sap going", new[] { "WhatsApp", "Spotify" }), "puts a split name together"); Is("", Apps.Heard("open WhatsApp and Grok Bot", new[] { "WhatsApp", "Grok Bot" }), "leaves correct names alone");
+            var open = new List<WindowInfo> { new WindowInfo { Process = "chrome", Title = "Hermes Agent notes - Google Chrome" }, new WindowInfo { Process = "Hermes", Title = "Inbox" }, new WindowInfo { Process = "msedge", Title = "News - Microsoft\u200B Edge" }, new WindowInfo { Process = "Code", Title = "a.cs - Visual Studio Code" } };
+            Is(1, Apps.WindowOf("Hermes Agent", "Hermes", open), "picks the app, not a browser tab that mentions it"); Is(2, Apps.WindowOf("edge", "Microsoft Edge", open), "finds an app by the end of its title"); Is(3, Apps.WindowOf("visual studio code", "Visual Studio Code", open), "finds an app whose program has another name");
+            open.RemoveAt(1); Is(-1, Apps.WindowOf("Hermes Agent", "Hermes", open), "opens the app when only a tab mentions it"); Is(0, Apps.Mentions("Hermes Agent", open), "falls back to a tab when no such app exists");
+        }
+        static void Access()
+        {
+            foreach (bool full in new[] { false, true })
+            {
+                var h = new Script(); var b = new Prepared(); b.Next = delegate(string t, int n) { return n == 1 ? "{\"steps\":[{\"action\":\"powershell\",\"text\":\"Write-Output hel''lo\"}]}" : "{\"steps\":[{\"action\":\"done\",\"text\":\"ok\"}]}"; };
+                new Agent(new Settings { FullAccess = full }, b, h).Run("say hello with a command", CancellationToken.None); string log = string.Join("\n", h.Log);
+                Is(!full, log.Contains("APPROVAL"), full ? "full access never asks" : "asks without full access"); Is(full, b.Heard[1].Contains("output: "), full ? "full access runs the command" : "runs nothing after a no");
+                Is(full, Claude.Prompt(full).Contains("full access")
+                    && !Claude.Prompt(full).Contains("{"+"RISKY}"), "tells Claude about its access: " + full); Is(true, b.Heard[0].Contains("APPS: "), "tells Claude which apps exist");
+            }
+            Is(false, Settings.Clean(new Settings { FullAccess = true, AskEveryStep = true }).FullAccess, "asking every step wins over full access");
+            var slow = new Prepared(); slow.Next = delegate(string t, int n) { if (n == 2) throw new SlowException(); return n == 1 ? "{\"steps\":[{\"action\":\"wait\"}]}" : "{\"steps\":[{\"action\":\"done\",\"text\":\"back\"}]}"; };
+            Is("back", new Agent(new Settings(), slow, new Script()).Run("wait for it", CancellationToken.None), "tries once more when Claude hangs"); Is(true, slow.Heard[2].Contains("TASK: wait for it") && slow.Heard[2].Contains("Wait a moment -> ok"), "tells a fresh Claude what was already done");
+            bool gave = false; var dead = new Prepared(); dead.Next = delegate { throw new SlowException(); }; try { new Agent(new Settings(), dead, new Script()).Run("wait for it", CancellationToken.None); } catch (SlowException) { gave = true; } Is(true, gave && dead.Heard.Count == 2, "gives up after the second time");
+        }
         static void QuickCommands()
         {
-            foreach (var p in new[] { "Open Notepad.|app Notepad", "Pilot, please open the Calculator app|app Calculator", "scroll down|scroll down", "Scroll up a little.|scroll up little", "scroll down a lot|scroll down far", "keep scrolling|keep -1", "keep scrolling up slowly|keep 1 slowly", "scroll slowly|keep -1 slowly", "again|again",
+            foreach (var p in new[] { "Open Notepad.|app Notepad", "Pilot, please open the Calculator app|only app Calculator", "scroll down|scroll down", "Scroll up a little.|scroll up little", "scroll down a lot|scroll down far", "keep scrolling|keep -1", "keep scrolling up slowly|keep 1 slowly", "scroll slowly|keep -1 slowly", "again|again",
                 "Search YouTube for lo-fi jazz|open https://www.youtube.com/results?search_query=lo-fi%20jazz", "google weather|open https://www.google.com/search?q=weather", "search Coldplay on Spotify|open https://open.spotify.com/search/Coldplay", "search for cats & dogs|open https://www.google.com/search?q=cats%20%26%20dogs",
                 "Type hello world|type hello world", "press escape|key escape", "press Control Shift T|key Control+Shift+T", "press Send|click Send", "click the Save button|click Save", "switch to Chrome|window Chrome", "new tab|key Ctrl+T", "Copy that.|key Ctrl+C",
-                "open Notepad and write a poem|ask", "click this|ask", "click the first result|ask", "what is on my screen?|ask", "type a note in the Notes app|ask", "scroll until you see the price|ask", "search my files on Tuesday|ask", "open|ask", "delete everything|ask" })
+                "open Notepad and write a poem|ask", "click this|ask", "click the first result|ask", "what is on my screen?|ask", "type a note in the Notes app|ask", "scroll until you see the price|ask", "search my files on Tuesday|ask", "open|ask", "delete everything|ask",
+                "Open Grokbot on my PC, the desktop app.|only app Grokbot", "open the Hermes app|only app Hermes", "Go to Hermes Agent|window Hermes Agent", "can you please open Grok bot|app Grok bot", "go to the Hermes desktop app|only window Hermes", "open the file on my desktop|ask", "open Notepad and write hi on my computer|ask", "show me the desktop|key Win+D", "yo open Spotify|app Spotify",
+                "set the volume to 30%|system volume 30", "volume 55|system volume 55", "turn it up|system volume up", "mute|system mute", "pause the music|system play pause", "skip this song|system next track", "skip this one|system next track", "next song|system next track", "set brightness to 40 percent|system brightness 40", "close Spotify|close Spotify", "close this window|close ", "close it|close ", "close this tab|key Ctrl+W", "close all my windows|ask", "what time is it|answer", "what's the date today|answer", "volume 300|ask", "take a screenshot|key Win+Shift+S" })
             { var x = p.Split(new[] { '|' }, 2); Is(x[1], Q(x[0]), "\"" + x[0] + "\""); }
             var own = new StepContext { Own = true, Task = "open youtube" }; Is(Verdict.Allow, Policy.Check(new Step { Action = "open", Text = "https://www.youtube.com/" }, own).Verdict, "opens a site from its own list");
             Is(Verdict.Ask, Policy.Check(new Step { Action = "key", Text = "Alt+F4" }, own).Verdict, "still asks for risky keys");
@@ -167,7 +199,7 @@ namespace WindowFall.Pilot
             public void PointOut(System.Windows.Rect r, string note) { Add("  POINT " + note); }
             public void ClearPoint() { }
             public void MakeRoom() { }
-            public void WaitForOwner() { }
+            public void WaitForOwner() { if (testWindow != IntPtr.Zero) Guard(); }
         }
 
         // Answers with prepared plans and keeps what it was told.
@@ -175,7 +207,7 @@ namespace WindowFall.Pilot
         {
             public List<string> Heard = new List<string>(); public Func<string, int, string> Next;
             public void Warm() { } public void Reset() { }
-            public string Ask(string text, byte[] picture, CancellationToken ct) { Heard.Add(text); return Next(text, Heard.Count); }
+            public string Ask(string text, byte[] picture, CancellationToken ct) { if (testWindow != IntPtr.Zero) Guard(); Heard.Add(text); return Next(text, Heard.Count); }
         }
         static int Number(string screen, string name)
         {
@@ -183,6 +215,10 @@ namespace WindowFall.Pilot
         }
 
         // The whole loop on the test window: several steps in one reply, a refused password, and a change of mind.
+        // The tests may only touch their own window. When anything else is in front they end at once, before the next key or click.
+        static IntPtr testWindow;
+        static bool Mine() { return Native.GetForegroundWindow() == testWindow; }
+        static void Guard() { if (!Mine()) throw new InvalidOperationException("Another window came to the front, so the tests stopped. Leave the PC alone while they run."); }
         static void Loop()
         {
             Native.POINT before, after; Native.GetCursorPos(out before);
@@ -199,6 +235,10 @@ namespace WindowFall.Pilot
             Is(true, b.Heard[2].Contains("OWNER: also try the secret"), "hears the owner before finishing");
             Is(true, b.Heard[3].Contains("never types into password fields") && b.Heard[3].Contains("remaining steps were skipped"), "refuses a password and stops the group");
             Is(false, b.Heard[1].Contains("TASK:"), "sends the task once");
+            var once = new Prepared(); once.Next = delegate(string t, int n) { return n == 1 ? "{\"steps\":[{\"action\":\"type\",\"target\":" + Number(t, "Note") + ",\"text\":\"four\"},{\"action\":\"click\",\"target\":" + Number(t, "Count") + "}],\"done\":\"Counted.\"}" : "{\"done\":\"asked again\"}"; };
+            Is("Counted.", new Agent(new Settings(), once, h).Run("count it", CancellationToken.None), "finishes without a second look when the screen changed"); Is(1, once.Heard.Count, "asks Claude once");
+            var idle = new Prepared(); idle.Next = delegate(string t, int n) { return n == 1 ? "{\"steps\":[{\"action\":\"click\",\"target\":" + Number(t, "Count") + "}],\"done\":\"Counted.\"}" : "{\"done\":\"it did nothing\"}"; };
+            Is("it did nothing", new Agent(new Settings(), idle, h).Run("count it", CancellationToken.None), "does not claim success when nothing changed"); Is(true, idle.Heard.Count > 1 && idle.Heard[1].Contains("nothing changed on the screen"), "tells Claude that nothing changed");
             var none = new Prepared(); none.Next = delegate { throw new InvalidOperationException("asked the model"); };
             var q = new Agent(new Settings(), none, h); Is("Clicked Count.", q.Run("click count", CancellationToken.None), "clicks by name without the model"); Is(true, q.WasQuick, "reports an instant command");
             Is(true, Desktop.Windows().First(x => x.Title == "Pilot test window").Place().Contains("in the middle"), "knows where a window is");
@@ -214,18 +254,18 @@ namespace WindowFall.Pilot
                     WindowInfo w = null;
                     for (int i = 0; i < 50 && w == null; i++) { Thread.Sleep(200); w = Desktop.Windows().FirstOrDefault(x => x.Pid == p.Id); }
                     if (w == null) throw new InvalidOperationException("The test window did not open.");
-                    Native.Activate(w.Handle); Thread.Sleep(500);
+                    testWindow = w.Handle; Native.Activate(w.Handle); Thread.Sleep(500); Guard();
                     var s = Desktop.Observe(8000);
                     Is("Pilot test window", s.Active.Title, "finds the front window");
                     Is(true, s.Screen.Contains("\"Note\" value=\"old\""), "reads a field: " + s.Screen);
                     Is(true, s.Screen.Contains("(password field)") && !s.Screen.Contains("do-not-read"), "never reads a password");
                     Is(true, s.Screen.Contains("\"Off\" (disabled)"), "sees a disabled button");
                     var note = s.Elements.First(e => e.Name == "Note");
-                    var at = Desktop.PointOf(note); Native.ClickAt((int)at.X, (int)at.Y, false, 1); Thread.Sleep(150);
-                    Native.Press("Ctrl+A"); Native.TypeText("Hello,\nWörld ✓", false, delegate { return true; }); Thread.Sleep(300);
+                    var at = Desktop.PointOf(note); Guard(); Native.ClickAt((int)at.X, (int)at.Y, false, 1); Thread.Sleep(150);
+                    Guard(); Native.Press("Ctrl+A"); Native.TypeText("Hello,\nWörld ✓", false, Mine); Guard(); Thread.Sleep(300);
                     s = Desktop.Observe(8000);
                     Is(true, s.Screen.Contains("Hello,\\nWörld ✓"), "types text, lines and symbols: " + s.Screen);
-                    at = Desktop.PointOf(s.Elements.First(e => e.Name == "Count")); Native.ClickAt((int)at.X, (int)at.Y, false, 1); Thread.Sleep(300);
+                    at = Desktop.PointOf(s.Elements.First(e => e.Name == "Count")); Guard(); Native.ClickAt((int)at.X, (int)at.Y, false, 1); Thread.Sleep(300);
                     Is(true, Desktop.Observe(8000).Screen.Contains("Result: 15 letters"), "clicks a button");
                     Is(true, Native.Picture(w.Handle, 1280).Length > 2000, "takes a picture");
                     bool refused = false; try { Desktop.PointOf(s.Elements.First(e => e.Name == "Off")); } catch (PilotException) { refused = true; }
@@ -244,14 +284,30 @@ namespace WindowFall.Pilot
             if (a.Length > 0 && a[0] == "observe") { var s = Desktop.Observe(8000); Console.WriteLine(s.WindowList() + "\n" + s.Screen); return 0; }
             if (a.Length > 2 && a[0] == "run")
             {
-                var h = new Script { Print = true }; for (int i = 3; i < a.Length; i++) h.AllowList.Add(a[i]);
-                var o = Settings.Clean(new Settings { Model = a[1] }); using (var c = new Claude(o)) {
+                var h = new Script { Print = true }; bool full = a.Contains("--full"); for (int i = 3; i < a.Length; i++) h.AllowList.Add(a[i]);
+                var o = Settings.Clean(new Settings { Model = a[1], FullAccess = full }); using (var c = new Claude(o)) {
                 var t = Stopwatch.StartNew(); var stop = new CancellationTokenSource(TimeSpan.FromSeconds(100));
                 Console.WriteLine("RESULT: " + new Agent(o, c, h).Run(a[2], stop.Token) + "\n(" + (int)t.Elapsed.TotalSeconds + " s)"); }
                 return 0;
             }
+            if (a.Length > 0 && a[0] == "times")
+            {
+                var t0 = Stopwatch.StartNew(); var all = Desktop.Windows(); Console.WriteLine("window list " + t0.ElapsedMilliseconds + " ms"); t0.Restart(); Apps.Names(); Console.WriteLine("app list " + t0.ElapsedMilliseconds + " ms");
+                foreach (var w in all) { if (w.Minimized) continue; for (int i = 0; i < 2; i++) { t0.Restart(); var s = Desktop.Look(w, 8000); Console.WriteLine((i == 0 ? "first  " : "again  ") + t0.ElapsedMilliseconds + " ms, " + s.Elements.Count + " things, " + s.Screen.Length + " letters, " + (s.Screen.Contains("more is not shown") ? "CUT, " : "") + w.Process); } }
+                t0.Restart(); Native.Glance(); Console.WriteLine("glance " + t0.ElapsedMilliseconds + " ms"); int level = Dial.Volume; Console.WriteLine("volume " + level + ", set to the same: " + Dial.Do("volume " + level));
+                t0.Restart(); Native.Picture(all.First(w => !w.Minimized).Handle, 1280); Console.WriteLine("picture " + t0.ElapsedMilliseconds + " ms"); return 0;
+            }
+            if (a.Length > 0 && a[0] == "claude") // a task that starts while the last one is being cleared away
+            {
+                using (var c = new Claude(Settings.Clean(new Settings { Model = "sonnet" }))) for (int i = 0; i < 4; i++)
+                {
+                    var t = Stopwatch.StartNew(); c.Reset(); var plan = Plan.Parse(c.Ask("Now: today.\n\nTASK: what is " + i + " plus 4\n\nSCREEN: (the desktop; no window is open)", null, CancellationToken.None)); Console.WriteLine((plan == null ? "no plan" : plan.Steps[0].Text) + " after " + t.ElapsedMilliseconds + " ms");
+                    var renew = c.Renewal(); if (i % 2 == 0) { ThreadPool.QueueUserWorkItem(delegate { renew(); }); if (i == 2) Thread.Sleep(5); } else { renew(); Thread.Sleep(2500); }
+                }
+                return 0;
+            }
             if (a.Length > 0 && a[0] == "account") { var c = Claude.Check(); Console.WriteLine("installed " + c.Installed + ", signed in " + c.SignedIn + ", plan " + c.Plan); return 0; }
-            Rules(); Replies(); QuickCommands(); FindFiles(); Control();
+            Rules(); Replies(); QuickCommands(); FindApps(); Access(); FindFiles(); if (!a.Contains("noscreen")) Control(); else Console.WriteLine("(without the tests that click and type)");
             Console.WriteLine(passed + " passed, " + failed + " failed");
             return failed == 0 ? 0 : 1;
         }

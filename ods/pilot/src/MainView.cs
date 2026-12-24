@@ -172,7 +172,7 @@ namespace WindowFall.Pilot
                 r.Checked += delegate { if (!filling) { s.Color = color; app.SettingsChanged(); } }; fill.Add(delegate { r.IsChecked = s.Color == color; }); Get<StackPanel>("Swatches").Children.Add(r);
             }
             Pick("Talk", 4, delegate { return Array.IndexOf(Settings.TalkKeys, s.Talk); }, delegate(int i) { s.Talk = Settings.TalkKeys[i]; }); Flip("OnlyByName", delegate { return s.OnlyByName; }, delegate(bool b) { s.OnlyByName = b; });
-            Flip("Speak", delegate { return s.Speak; }, delegate(bool b) { s.Speak = b; }); Flip("EveryStep", delegate { return s.AskEveryStep; }, delegate(bool b) { s.AskEveryStep = b; }); Flip("Startup", delegate { return s.StartWithWindows; }, delegate(bool b) { s.StartWithWindows = b; });
+            Flip("Speak", delegate { return s.Speak; }, delegate(bool b) { s.Speak = b; }); Flip("EveryStep", delegate { return s.AskEveryStep; }, delegate(bool b) { s.AskEveryStep = b; if (b) { s.FullAccess = false; Refill(); } }); Flip("FullAccess", delegate { return s.FullAccess; }, delegate(bool b) { s.FullAccess = b; if (b) { s.AskEveryStep = false; Refill(); } }); Flip("Startup", delegate { return s.StartWithWindows; }, delegate(bool b) { s.StartWithWindows = b; });
             var text = Get<TextBox>("Instructions"); fill.Add(delegate { text.Text = s.Instructions; }); text.LostKeyboardFocus += delegate { if (text.Text != s.Instructions) { s.Instructions = text.Text; app.SettingsChanged(); } };
             Flip("KeepBar", delegate { return s.KeepBar; }, delegate(bool b) { s.KeepBar = b; });
             fill.Add(delegate // the microphones that are plugged in right now
@@ -186,7 +186,8 @@ namespace WindowFall.Pilot
                 clear.Content = "Delete all"; app.ClearHistory();
             }; clear.LostKeyboardFocus += delegate { clear.Content = "Delete all"; };
         }
-        void Fill() { filling = true; try { foreach (var f in fill) f(); } finally { filling = false; } Get<ScrollViewer>("SettingsPage").ScrollToTop(); }
+        void Refill() { filling = true; try { foreach (var f in fill) f(); } finally { filling = false; } }
+        void Fill() { Refill(); Get<ScrollViewer>("SettingsPage").ScrollToTop(); }
         public void ShowSettings() { settings = true; Fill(); Pages(); Open(); }
     }
 }

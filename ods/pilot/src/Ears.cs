@@ -183,7 +183,7 @@ namespace WindowFall.Pilot
             foreach (var n in Names) { string l = n.ToLowerInvariant(); if (l == w) return n; if (l[0] == w[0] && Far(l, w) <= (l.Length >= 7 ? 2 : 1)) best = best == null ? n : word; }
             return best ?? word;
         }
-        static int Far(string a, string b)
+        public static int Far(string a, string b)
         {
             if (Math.Abs(a.Length - b.Length) > 2) return 9; var d = new int[a.Length + 1, b.Length + 1]; for (int i = 0; i <= a.Length; i++) d[i, 0] = i; for (int j = 0; j <= b.Length; j++) d[0, j] = j;
             for (int i = 1; i <= a.Length; i++) for (int j = 1; j <= b.Length; j++) d[i, j] = Math.Min(Math.Min(d[i - 1, j], d[i, j - 1]) + 1, d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)); return d[a.Length, b.Length];

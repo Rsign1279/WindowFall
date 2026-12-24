@@ -141,14 +141,14 @@ namespace WindowFall.Pilot
         // Uses the real mouse for an instant and then puts it back where the owner had it.
         static void Borrow(int x, int y, Action act)
         {
-            POINT p; GetCursorPos(out p); Hover(x, y); Thread.Sleep(35);
-            try { act(); Thread.Sleep(45); } finally { SetCursorPos(p.X, p.Y); }
+            POINT p; GetCursorPos(out p); Hover(x, y); Thread.Sleep(18);
+            try { act(); Thread.Sleep(30); } finally { SetCursorPos(p.X, p.Y); }
         }
         public static void Hover(int x, int y) { SetCursorPos(x, y); Send(MouseFlag(1, 0)); } // a real move event, so hover states update
         public static void ClickAt(int x, int y, bool right, int count)
         {
             uint down = right ? 8u : 2u, up = right ? 16u : 4u;
-            Borrow(x, y, delegate { for (int i = 0; i < count; i++) { Send(MouseFlag(down, 0)); Thread.Sleep(25); Send(MouseFlag(up, 0)); Thread.Sleep(40); } });
+            Borrow(x, y, delegate { for (int i = 0; i < count; i++) { Send(MouseFlag(down, 0)); Thread.Sleep(18); Send(MouseFlag(up, 0)); Thread.Sleep(count > 1 ? 40 : 15); } });
         }
         public static void WheelAt(int x, int y, int clicks) { Borrow(x, y, delegate { Send(MouseFlag(0x800, clicks * 120)); Thread.Sleep(60); }); }
         // Leaves the mouse alone when it is already over the window.
@@ -211,7 +211,7 @@ namespace WindowFall.Pilot
             {
                 if (!keepGoing()) throw new PilotException("Typing stopped because another window came to the front.");
                 if (SendText(g.focus, 0xC2, new IntPtr(1), m.Value.Replace("\n", "\r\n"), 2, 5000, out r) == IntPtr.Zero) throw new PilotException("The app stopped answering while Pilot was typing.");
-                Thread.Sleep(text.Length > 400 ? 3 : 32); // word by word, so the owner can follow it
+                Thread.Sleep(text.Length > 400 ? 1 : text.Length > 120 ? 6 : 14); // word by word, so the owner can follow it
             }
             return true;
         }
@@ -262,6 +262,41 @@ namespace WindowFall.Pilot
         {
             try { return SplitKeys(combo).Select(Vk).Count() > 0; } catch (PilotException) { return false; } // Vk names the unknown key for the model; here the answer is simply no
         }
+        public static void Media(ushort key) { Send(KeyInput(key, 1), KeyInput(key, 3)); }
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+        // Asks the window to close, like its X button. False when it is still there, for example because it asks about unsaved work.
+        public static bool Close(IntPtr h)
+        {
+            PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); for (int i = 0; i < 40; i++) { Thread.Sleep(50); if (!IsWindow(h) || !IsWindowVisible(h) || Cloaked(h)) return true; } return false;
+        }
+        [DllImport("winmm.dll")] public static extern int timeBeginPeriod(int ms);
+        [DllImport("winmm.dll")] public static extern int timeEndPeriod(int ms);
+
+        // A coarse picture of the front window, to notice when it changes and when it stands still.
+        public class Look
+        {
+            public IntPtr Window; public int[] Dots = new int[0];
+            public static bool Same(Look a, Look b)
+            {
+                if (a == null || b == null || a.Window != b.Window || a.Dots.Length != b.Dots.Length) return false; int off = 0;
+                for (int i = 0; i < a.Dots.Length; i++) { int p = a.Dots[i], q = b.Dots[i]; if (Math.Abs((p & 255) - (q & 255)) > 20 || Math.Abs((p >> 8 & 255) - (q >> 8 & 255)) > 20 || Math.Abs((p >> 16 & 255) - (q >> 16 & 255)) > 20) off++; }
+                return off <= a.Dots.Length / 900; // a blinking text cursor or a running clock does not count
+            }
+        }
+        public static Look Glance()
+        {
+            var h = GetForegroundWindow(); var look = new Look { Window = h }; RECT r; if (h == IntPtr.Zero || !GetWindowRect(h, out r)) return look; int w = r.Right - r.Left, hh = r.Bottom - r.Top; if (w < 8 || hh < 8) return look;
+            using (var b = new Bitmap(w, hh, PixelFormat.Format32bppRgb))
+            {
+                using (var g = Graphics.FromImage(b)) { IntPtr dc = g.GetHdc(); try { PrintWindow(h, dc, 2); } finally { g.ReleaseHdc(dc); } }
+                var data = b.LockBits(new Rectangle(0, 0, w, hh), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+                try { const int X = 120, Y = 75; look.Dots = new int[X * Y]; for (int y = 0; y < Y; y++) for (int x = 0; x < X; x++) look.Dots[y * X + x] = Marshal.ReadInt32(data.Scan0, (hh * (2 * y + 1) / (2 * Y)) * data.Stride + (w * (2 * x + 1) / (2 * X)) * 4); }
+                finally { b.UnlockBits(data); }
+            }
+            return look;
+        }
+
         public static void Press(string combo)
         {
             var codes = new List<ushort>();

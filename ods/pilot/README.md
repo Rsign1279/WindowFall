@@ -20,8 +20,9 @@ Open Pilot and choose **Sign in**. You sign in on Claude's own page, and Claude 
 
 Hold **right Ctrl** in any app, say what you want, and let go. Tap it twice for hands-free, and twice again to end that. To type instead, press `Ctrl+Alt+Space`, which opens the bar at the top of the screen. If another app uses that shortcut, Pilot picks a free one and shows it in its window.
 
-- **Short commands are instant.** "Open Notepad", "scroll down", "keep scrolling", "new tab", "search YouTube for jazz", "type hello" and "click Save" run without Claude, so they use none of your plan and work before you sign in.
+- **Short commands are instant.** "Open Notepad", "scroll down", "keep scrolling", "new tab", "search YouTube for jazz", "type hello", "click Save", "volume 30", "mute", "next song", "close Spotify" and "what time is it" run without Claude, so they use none of your plan and work before you sign in.
 - **Find files.** "What are my biggest downloads?" searches the disk itself, so the answer is exact. It reads only names, sizes and dates.
+- **Say an app's name your way.** Pilot knows which apps are installed, so "Hermes Agent" opens Hermes and "Grokbot" opens Grok Bot, not a browser tab that mentions them.
 - **Point with your mouse.** Say "this" or "here" with the pointer on something. "The window on the left" works too.
 - **Get an answer.** Pilot reads its answer aloud when you spoke to it.
 - **Watch.** A small bar stays on screen, above your other windows, and follows you to the monitor you use. While Pilot works it shows what Claude is thinking, the current step and the time. Pilot has its own coloured cursor, which glides to each spot and shows the words it types. Your mouse goes back where it was after every click.
@@ -47,6 +48,8 @@ These rules are in [Policy.cs](src/Policy.cs), not left to the model:
 
 You approve with the mouse or keyboard. A voice in the room cannot approve a step. **Ask me before every step** in Settings makes it ask for everything.
 
+**Full access** in Settings, or **Never ask again** on a request, turns the questions off. Pilot then runs commands, sends, deletes and changes settings without asking. Password fields, card numbers and its own shortcuts stay off limits. It is off until you turn it on. With it on, a mistake by Claude, or a page that manages to mislead it, is no longer stopped by a question.
+
 The rules judge a button by its name and app, so a harmless-looking button that does something serious can still get through. Watch it when the result matters, and do not leave it alone with accounts or money. Text on a web page can also try to give the model instructions. Pilot tells the model to ignore them, and the rules above apply either way.
 
 ## What leaves your PC
@@ -55,7 +58,7 @@ The rules judge a button by its name and app, so a harmless-looking button that 
 - Your voice stays on your PC. It is turned into text there, and is never saved. Only the text goes to Claude.
 - Your task history and settings stay in `%LOCALAPPDATA%\WindowFall Pilot`.
 
-Every task counts towards your Claude plan's limits. Haiku uses the least.
+Every task counts towards your Claude plan's limits. Haiku uses the least, but it was wrong far more often than Sonnet and Opus in our tests.
 
 ## Limits
 
@@ -64,6 +67,7 @@ Every task counts towards your Claude plan's limits. Haiku uses the least.
 - Hands-free hears everyone in the room. Turn on "only listen when I start with Pilot" in Settings if that is a problem. It ends after 15 quiet minutes and when you lock the PC.
 - It understands English only. Speech recognition uses about 700 MB of memory while Pilot runs.
 - An app in exclusive full screen, such as some games, covers the bar.
+- When Claude sends nothing for 20 seconds, Pilot starts over once with what was already done, then says so.
 - Claude makes mistakes. Pilot reports what it saw and stops when it keeps going in circles.
 
 ## Speech

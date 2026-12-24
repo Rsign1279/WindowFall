@@ -48,7 +48,8 @@ namespace WindowFall.Pilot
         {
             switch (s.Action)
             {
-                case "files": case "look": case "wait": case "ask": case "done": case "switch": case "scroll": case "hover": case "point": case "point_at": return Ruling.Allow();
+                case "system": case "files": case "look": case "wait": case "ask": case "done": case "switch": case "scroll": case "hover": case "point": case "point_at": return Ruling.Allow();
+                case "close": return Ruling.Ask("Closing a window can lose unsaved work.");
                 case "powershell": return Ruling.Ask("This runs a command on your PC.");
                 case "open": return Open(s, c);
                 case "click": case "double_click": case "right_click": case "click_at": return Click(c.Target, c);
@@ -154,6 +155,8 @@ namespace WindowFall.Pilot
             {
                 case "open": return "Open " + s.Text;
                 case "switch": return "Switch to another window";
+                case "close": return "Close " + (c.WindowTitle.Length > 0 ? "\"" + Desktop.Short(c.WindowTitle, 80) + "\"" : "a window");
+                case "system": return "Set " + s.Text;
                 case "click": case "click_at": return "Click " + on + app;
                 case "double_click": return "Double-click " + on + app;
                 case "right_click": return "Right-click " + on + app;

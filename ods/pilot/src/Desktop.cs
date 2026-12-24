@@ -24,7 +24,7 @@ namespace WindowFall.Pilot
     public class Element
     {
         public int Id; public AutomationElement Node; public IntPtr Window;
-        public string Kind = "", Name = "", Value = ""; public bool Password, Enabled = true; public System.Windows.Rect Box;
+        public string Kind = "", Name = "", Value = "", State = ""; public bool Password, Enabled = true; public System.Windows.Rect Box;
         public string Label { get { return string.IsNullOrWhiteSpace(Name) ? "unnamed " + Kind.ToLowerInvariant() : Name; } }
     }
 
@@ -44,7 +44,7 @@ namespace WindowFall.Pilot
 
     public static class Desktop
     {
-        const int MaxElements = 130, MaxChars = 9000;
+        const int MaxElements = 420, MaxChars = 18000, MaxRows = 110; // rows: a long list must not push out the buttons that come after it
         static readonly HashSet<string> Ignored = new HashSet<string> { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
         static readonly HashSet<ControlType> Actionable = new HashSet<ControlType> {
             ControlType.Button, ControlType.CheckBox, ControlType.ComboBox, ControlType.Edit, ControlType.Hyperlink, ControlType.ListItem, ControlType.MenuItem,
@@ -92,6 +92,11 @@ namespace WindowFall.Pilot
         {
             var all = Windows(); var active = FrontWindow(all);
             if (active == null) return new Snapshot { Windows = all, Screen = "(the desktop; no window is open)" };
+            return Look(active, timeoutMs, all);
+        }
+        public static Snapshot Look(WindowInfo active, int timeoutMs, List<WindowInfo> all = null)
+        {
+            all = all ?? Windows();
             if (Native.Elevated(active.Pid) && !Native.Elevated(Native.OwnPid))
                 return new Snapshot { Windows = all, Active = active, Locked = true, Screen = "(This window runs as administrator, so Windows does not let Pilot read or control it. Switch to another window or ask the owner.)" };
             // Some apps answer slowly or never, so read on a side thread with a limit.
@@ -132,7 +137,7 @@ namespace WindowFall.Pilot
         static Snapshot Read(List<WindowInfo> all, WindowInfo active)
         {
             var snap = new Snapshot { Windows = all, Active = active };
-            var cr = Cache(); var text = new StringBuilder(); bool cut = false;
+            var cr = Cache(); var text = new StringBuilder(); bool cut = false; int rows = 0, left = 0;
             var cond = new AndCondition(Automation.ControlViewCondition, new PropertyCondition(AutomationElement.IsOffscreenProperty, false));
             foreach (var hwnd in Group(active))
             {
@@ -141,10 +146,12 @@ namespace WindowFall.Pilot
                 foreach (AutomationElement n in nodes)
                 {
                     if (snap.Elements.Count >= MaxElements || text.Length > MaxChars) { cut = true; break; }
+                    var kind = n.Cached.ControlType; if (kind == ControlType.ListItem || kind == ControlType.DataItem || kind == ControlType.TreeItem || kind == ControlType.Hyperlink) { if (rows >= MaxRows) { left++; continue; } rows++; }
                     string line = ReadElement(n, hwnd, snap);
                     if (line != null) text.AppendLine(line);
                 }
             }
+            if (left > 0) text.AppendLine("(" + left + " more rows or links are not shown; scroll or search for them)");
             if (cut) text.AppendLine("(more is not shown; scroll or use look)");
             snap.Screen = text.Length == 0 ? "(nothing readable here; use look to see a picture)" : text.ToString().TrimEnd();
             return snap;
@@ -168,7 +175,7 @@ namespace WindowFall.Pilot
             if (name.Length == 0 && c.HelpText.Length > 0) line.Append(" hint=\"" + Short(c.HelpText, 60) + "\"");
             if (el.Password) line.Append(" (password field)");
             else if (el.Kind == "Edit" || el.Kind == "ComboBox") { el.Value = ReadValue(n); line.Append(" value=\"" + Short(el.Value, 500) + "\""); }
-            if (n.TryGetCachedPattern(TogglePattern.Pattern, out pat)) line.Append(((TogglePattern)pat).Cached.ToggleState == ToggleState.On ? " (on)" : " (off)");
+            if (n.TryGetCachedPattern(TogglePattern.Pattern, out pat)) { el.State = ((TogglePattern)pat).Cached.ToggleState == ToggleState.On ? "(on)" : "(off)"; line.Append(" " + el.State); }
             if (n.TryGetCachedPattern(SelectionItemPattern.Pattern, out pat) && ((SelectionItemPattern)pat).Cached.IsSelected) line.Append(" (selected)");
             if (n.TryGetCachedPattern(ExpandCollapsePattern.Pattern, out pat) && ((ExpandCollapsePattern)pat).Cached.ExpandCollapseState == ExpandCollapseState.Expanded) line.Append(" (open)");
             if (!el.Enabled) line.Append(" (disabled)");
@@ -226,29 +233,16 @@ namespace WindowFall.Pilot
             catch (ElementNotAvailableException) { throw new PilotException("\"" + e.Label + "\" is no longer on screen."); }
         }
 
-        static List<KeyValuePair<string, string>> apps;
-        static List<KeyValuePair<string, string>> Apps()
+        // Waits until the window has reacted and stands still, instead of a fixed time. True when something changed.
+        public static bool Settle(Native.Look before, int reactMs, int mostMs)
         {
-            if (apps != null) return apps;
-            var found = new List<KeyValuePair<string, string>>();
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
-            foreach (dynamic item in shell.NameSpace("shell:AppsFolder").Items()) found.Add(new KeyValuePair<string, string>((string)item.Name, (string)item.Path));
-            return apps = found;
-        }
-        // Finds an installed app by name: exact, then starts with, then a whole word.
-        public static KeyValuePair<string, string>? FindApp(string name)
-        {
-            string q = name.Trim().ToLowerInvariant();
-            if (q.EndsWith(".exe")) q = q.Substring(0, q.Length - 4);
-            if (q == "explorer" || q == "windows explorer") q = "file explorer";
-            if (q == "edge") q = "microsoft edge";
-            if (q == "chrome") q = "google chrome";
-            if (q.Length == 0) return null;
-            var hits = Apps().Where(a => a.Key.ToLowerInvariant() == q).ToList();
-            if (hits.Count == 0) hits = Apps().Where(a => a.Key.ToLowerInvariant().StartsWith(q)).ToList();
-            if (hits.Count == 0) hits = Apps().Where(a => (" " + a.Key.ToLowerInvariant() + " ").Contains(" " + q + " ")).ToList();
-            if (hits.Count == 0) return null;
-            return hits.OrderBy(a => a.Key.Length).First();
+            var clock = Stopwatch.StartNew(); Native.Look last = null; bool changed = false;
+            while (clock.ElapsedMilliseconds < mostMs)
+            {
+                Thread.Sleep(45); var now = Native.Glance(); bool same = Native.Look.Same(now, last); if (!changed) changed = !Native.Look.Same(now, before);
+                if (same && (changed || clock.ElapsedMilliseconds >= reactMs)) break; last = now;
+            }
+            return changed;
         }
         public static void Launch(string file, string args)
         {
@@ -258,7 +252,7 @@ namespace WindowFall.Pilot
             {
                 Thread.Sleep(150);
                 IntPtr f = Native.GetForegroundWindow();
-                if (Windows().Count > count || (f != before && Native.Pid(f) != Native.OwnPid && Native.Title(f).Length > 0)) { Thread.Sleep(600); return; }
+                if (Windows().Count > count || (f != before && Native.Pid(f) != Native.OwnPid && Native.Title(f).Length > 0)) { Thread.Sleep(150); return; }
             }
         }
     }

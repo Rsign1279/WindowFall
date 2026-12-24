@@ -10,8 +10,9 @@ namespace WindowFall.Pilot
     // One of these is set: Steps to run, an App, Window or Click to look up by name, or a scroll that goes on until "stop".
     public class Quick
     {
-        public string Done = "Done.", App, Window, Click; public List<Step> Steps = new List<Step>();
-        public int KeepScrolling; public bool Slowly, Again;
+        public string Done = "Done.", App, Window, Click, Close, Answer; // Close: an app, or empty for the window in front. Answer: known without looking
+         public List<Step> Steps = new List<Step>();
+        public int KeepScrolling; public bool Slowly, Again, OnlyApp; // OnlyApp: the owner said it is an app, so never a website
 
         const RegexOptions Loose = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
         static readonly string[,] Shortcuts = {
@@ -21,7 +22,13 @@ namespace WindowFall.Pilot
             { "select (all|everything)", "Ctrl+A", "Selected everything." }, { "save( (this|it|the file))?", "Ctrl+S", "Pressed save." }, { "zoom in", "Ctrl+Plus", "Zoomed in." }, { "zoom out", "Ctrl+Minus", "Zoomed out." },
             { "page down", "PageDown", "Page down." }, { "page up", "PageUp", "Page up." }, { "(scroll|go) to the (bottom|end)", "Ctrl+End", "At the end." }, { "(scroll|go) to the (top|start|beginning)", "Ctrl+Home", "At the start." },
             { "(refresh|reload)( (this|the) page)?", "F5", "Refreshed." }, { "go back", "Alt+Left", "Went back." }, { "go forward", "Alt+Right", "Went forward." },
-            { "show (me )?(my |the )?notifications", "Win+N", "Your notifications." }, { "show (me )?(my |the )?desktop", "Win+D", "Your desktop." }, { "minimi[sz]e (this |the )?window", "Win+Down", "Minimised." }, { "maximi[sz]e (this |the )?window", "Win+Up", "Maximised." } };
+            { "show (me )?(my |the )?notifications", "Win+N", "Your notifications." }, { "(show (me )?(my |the )?desktop|minimi[sz]e everything)", "Win+D", "Your desktop." }, { "take (a )?screenshot", "Win+Shift+S", "Drag over the part you want." }, { "minimi[sz]e (this |the )?window", "Win+Down", "Minimised." }, { "maximi[sz]e (this |the )?window", "Win+Up", "Maximised." } };
+        static readonly string[,] Knobs = {
+            { "(turn|make) (it|the (volume|sound|music)|my (volume|music)) (up|louder)|turn up (the |my )?(volume|sound|music)|volume up|louder", "volume up", "Louder." }, { "(turn|make) (it|the (volume|sound|music)|my (volume|music)) (down|quieter|softer)|turn down (the |my )?(volume|sound|music)|volume down|quieter", "volume down", "Quieter." },
+            { "mute( (it|everything|the (sound|volume|pc|computer)|my (sound|pc|computer)))?|sound off", "mute", "Muted." }, { "unmute( (it|everything|the (sound|volume|pc|computer)|my (sound|pc|computer)))?|sound on", "unmute", "Sound is on." },
+            { "(pause|resume|unpause)( (it|this|the (music|song|video|podcast)|my music|music|spotify))?|play (the |my )?music|stop (the |my )?music", "play pause", "Done." },
+            { "(next|skip) (song|track)|skip( (this|the))? (song|track)|(play )?the next (song|track)|skip (this )?(one|it)", "next track", "Next song." }, { "(previous|last) (song|track)|(play )?the (previous|last) (song|track)|go back (a|one) (song|track)", "previous track", "Previous song." },
+            { "(turn|make) (the |my )?(brightness|screen) (up|brighter)|brighter", "brightness up", "Brighter." }, { "(turn|make) (the |my )?(brightness|screen) (down|dimmer|darker)|dimmer", "brightness down", "Dimmer." } };
         // Names people say, the page to open, and its search address.
         static readonly string[,] Sites = {
             { "youtube", "www.youtube.com/", "www.youtube.com/results?search_query=" }, { "google", "www.google.com/", "www.google.com/search?q=" }, { "gmail", "mail.google.com/", "mail.google.com/mail/#search/" },
@@ -45,17 +52,30 @@ namespace WindowFall.Pilot
         public static string Bare(string text)
         {
             string t = Regex.Replace(text.Trim(), Name, "", Loose);
-            t = Regex.Replace(t, @"^(please|can you|could you|would you)\s+", "", Loose);
+            t = Regex.Replace(t, @"^((please|can you|could you|would you|will you|i want you to|i need you to|i want to|let['’]?s|go ahead and|just|now|okay|ok|yo|bro|hey)\b[\s,]*)+", "", Loose);
             return Regex.Replace(t, @"[\s,]*(please)?[.!?]*$", "", Loose).Trim();
         }
+
+        static string The(string name) { return Regex.Replace(name.Trim(), @"^(the|my)\s+", "", Loose); }
+        static bool IsName(string name) { name = The(name); return name.Length > 0 && name.Split(' ').Length <= 4 && !Regex.IsMatch(name, @"\b(and|then|also|after|but|file|folder|page|this|that)\b", Loose); }
 
         public static Quick Parse(string text)
         {
             string t = Bare(text); Match m; if (t.Length == 0 || t.Length > 300 || t.Contains("\n")) return null;
             m = Regex.Match(t, @"^type (?:in )?(.+)$", Loose);
             if (m.Success) return Regex.IsMatch(t, @"\b(then|and (press|hit|click|send|open|save)|in(to)? the)\b", Loose) ? null : Do("Typed it.", "type", m.Groups[1].Value);
+            m = Regex.Match(t, @"^(?<go>open|launch|start|run|fire up|pull up|go to|switch to|bring up|take me to|show me)(?: up)? (?<name>[\w .+-]{1,40}?)(?<app>[\s,]+(?:(?:the|my|its|it['’]?s|a)\s+)*(?:desktop\s+)?(?:app|application|program)|[\s,]+(?:on|from) (?:my|the|this) (?:pc|computer|desktop|laptop|machine|taskbar)|[\s,]+not the (?:website|site|browser|tab))+$", Loose);
+            if (m.Success && IsName(m.Groups["name"].Value)) return new Quick { App = The(m.Groups["name"].Value), Window = Regex.IsMatch(m.Groups["go"].Value, "^(go|switch|bring|take|show)", Loose) ? The(m.Groups["name"].Value) : null, OnlyApp = true };
             if (Regex.IsMatch(t, @"\b(and|then|also|after|but)\b|[,;]", Loose)) return null; // more than one thing
             for (int i = 0; i < Shortcuts.GetLength(0); i++) if (Regex.IsMatch(t, "^(" + Shortcuts[i, 0] + ")$", Loose)) return Do(Shortcuts[i, 2], "key", Shortcuts[i, 1]);
+
+            m = Regex.Match(t, @"^(?:set |turn |put )?(?:the |my )?(?:pc |computer |system )?(?<w>volume|sound|brightness)(?: up| down)?(?: to| at)? (?<n>\d{1,3})\s*(?:%|percent)?$", Loose);
+            if (m.Success && int.Parse(m.Groups["n"].Value) <= 100) { string w = m.Groups["w"].Value.ToLowerInvariant() == "brightness" ? "brightness" : "volume"; return Do(char.ToUpper(w[0]) + w.Substring(1) + " " + m.Groups["n"].Value + "%.", "system", w + " " + m.Groups["n"].Value); }
+            for (int i = 0; i < Knobs.GetLength(0); i++) if (Regex.IsMatch(t, "^(" + Knobs[i, 0] + ")$", Loose)) return Do(Knobs[i, 2], "system", Knobs[i, 1]);
+            if (Regex.IsMatch(t, "^(what time is it|what['’]?s the time|what is the time|tell me the time)( now| right now)?$", Loose)) return new Quick { Answer = "It is " + DateTime.Now.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) + "." };
+            if (Regex.IsMatch(t, "^(what['’]?s (the date|today['’]?s date)|what (day|date) is it|what is (the date|today['’]?s date))( today)?$", Loose)) return new Quick { Answer = "It is " + DateTime.Now.ToString("dddd, MMMM d", System.Globalization.CultureInfo.InvariantCulture) + "." };
+            m = Regex.Match(t, @"^(?:close|quit|exit) (?:out of )?(?:(?<it>it|this|this (?:window|app)|the window)|(?:the |my )?(?<n>[\w .+-]{1,40}?)(?: app| window)?)$", Loose);
+            if (m.Success && (m.Groups["it"].Success || (IsName(m.Groups["n"].Value) && !Regex.IsMatch(m.Groups["n"].Value, @"\b(tab|tabs|all|everything|every|other|popup|pop-up|dialog|menu|file|document)\b", Loose)))) return new Quick { Close = m.Groups["n"].Value.Trim() };
 
             if (Regex.IsMatch(t, "^(again|(a (little|bit) )?more|a little further)$", Loose)) return new Quick { Again = true, Done = "Scrolled." };
             m = Regex.Match(t, "^(keep scrolling|scroll slowly|keep going)( (?<d>up|down))?(?<s> slowly)?$|^scroll (?<d>up|down) (?<s>slowly)$", Loose);
@@ -82,10 +102,10 @@ namespace WindowFall.Pilot
             }
             m = Regex.Match(t, @"^click (?:on )?(?:the )?(.{1,60}?)( button| link| tab)?$", Loose);
             if (m.Success) return Regex.IsMatch(m.Groups[1].Value, "^(this|that|it|here|there)$|first|second|last", Loose) ? null : new Quick { Click = m.Groups[1].Value, Done = "Clicked it." };
-            m = Regex.Match(t, @"^(?:switch to|go to|bring up) (?:the |my )?([\w .+-]{1,40}?)( app| window)?$", Loose);
+            m = Regex.Match(t, @"^(?:switch to|go to|go back to|bring up|take me to) (?:the |my )?([\w .+-]{1,40}?)( app| window)?$", Loose);
             if (m.Success) return new Quick { Window = m.Groups[1].Value, App = m.Groups[1].Value };
-            m = Regex.Match(t, @"^(?:open|launch|start)(?: up)? (?:the |my )?([\w .+-]{1,40}?)( app| website)?$", Loose);
-            if (m.Success && m.Groups[1].Value.Split(' ').Length <= 4) return new Quick { App = m.Groups[1].Value };
+            m = Regex.Match(t, @"^(?:open|launch|start|fire up|pull up)(?: up)? (?:the |my )?([\w .+-]{1,40}?)( app| website)?$", Loose);
+            if (m.Success && IsName(m.Groups[1].Value)) return new Quick { App = m.Groups[1].Value };
             return null;
         }
     }

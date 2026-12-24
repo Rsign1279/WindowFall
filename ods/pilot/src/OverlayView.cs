@@ -29,7 +29,7 @@ namespace WindowFall.Pilot
             win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { e.Cancel = true; Hide(); };
             Get<Button>("Close").Click += delegate { Hide(); }; Get<Button>("Expand").Click += delegate { Hide(); app.Main.Open(); };
             Get<Button>("Mic").Click += delegate { app.ToggleVoice(); }; Get<Button>("StopButton").Click += delegate { app.Stop(); };
-            Get<Button>("Yes").Click += delegate { app.Decide(true); }; Get<Button>("No").Click += delegate { app.Decide(false); };
+            Get<Button>("Yes").Click += delegate { app.Decide(true); }; Get<Button>("No").Click += delegate { app.Decide(false); }; Get<Button>("Always").Click += delegate { app.AllowAlways(); };
             Get<Grid>("Bar").MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e)
             {
                 if (e.ButtonState != MouseButtonState.Pressed) return; double x = win.Left, y = win.Top; win.DragMove();
