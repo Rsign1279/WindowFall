@@ -26,10 +26,10 @@ namespace WindowFall.Pilot
         {
             app = c; win = (Window)Look.Load("Overlay.xaml"); pulse.Level = delegate { return app.Voice.Level; }; Get<ContentControl>("PulseSlot").Content = pulse;
             win.ShowActivated = false; new System.Windows.Interop.WindowInteropHelper(win).EnsureHandle(); handle = new System.Windows.Interop.WindowInteropHelper(win).Handle; Native.SetWindowLong(handle, -20, Native.GetWindowLong(handle, -20) | 0x80); // not in Alt+Tab, and on every virtual desktop
-            win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { e.Cancel = true; Hide(); };
-            Get<Button>("Close").Click += delegate { Hide(); }; Get<Button>("Expand").Click += delegate { Hide(); app.Main.Open(); };
+            win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { e.Cancel = true; app.Quit(); };
+            Get<Button>("Close").Click += delegate { app.Quit(); }; Get<Button>("Expand").Click += delegate { Hide(); app.Main.Open(); };
             Get<Button>("Mic").Click += delegate { app.ToggleVoice(); }; Get<Button>("StopButton").Click += delegate { app.Stop(); };
-            Get<Button>("Yes").Click += delegate { app.Decide(true); }; Get<Button>("No").Click += delegate { app.Decide(false); }; Get<Button>("Always").Click += delegate { app.AllowAlways(); };
+            Get<Button>("Yes").Click += delegate { app.Decide(true); }; Get<Button>("No").Click += delegate { app.Decide(false); };
             Get<Grid>("Bar").MouseLeftButtonDown += delegate(object o, MouseButtonEventArgs e)
             {
                 if (e.ButtonState != MouseButtonState.Pressed) return; double x = win.Left, y = win.Top; win.DragMove();
@@ -94,6 +94,7 @@ namespace WindowFall.Pilot
             if (face == Face.Answer) Set(Face.Input, ""); Layout(); if (win.IsActive) Native.Activate(before);
             if (!app.Settings.KeepBar) { var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) }; t.Tick += delegate { t.Stop(); if (!Shown && !app.Settings.KeepBar) win.Hide(); }; t.Start(); }
         }
+        public void Gone() { tick.Stop(); win.Hide(); }
         public void SettingChanged() { if (app.Settings.KeepBar) { if (!win.IsVisible) win.Show(); } else if (!Shown) win.Hide(); Place(); Layout(); }
         public bool HasKeyboard { get { return win.IsActive; } }
         public void Partial(string t) { Box.Text = t; Box.CaretIndex = t.Length; }
@@ -137,9 +138,9 @@ namespace WindowFall.Pilot
         {
             if (Get<Grid>("Host") == null) return; bool open = Shown, work = open && (face == Face.Working || face == Face.Approval), input = open && !work, peek = !open && over, steer = work && (face == Face.Approval || over || win.IsActive || Steer.Text.Length > 0);
             See(Get<TextBlock>("Rest"), !open); Get<TextBlock>("Rest").Text = app.Voice.On ? "Listening" : peek ? app.TalkHint : "Pilot"; See(Get<Grid>("InputRow"), input); See(Get<Grid>("Busy"), work); See(Get<TextBlock>("Clock"), work);
-            See(Get<Button>("StopButton"), work || (open && face == Face.Question)); See(Get<Button>("Mic"), open); See(Get<Button>("Expand"), input || steer); See(Get<Button>("Close"), input);
+            See(Get<Button>("StopButton"), work || (open && face == Face.Question)); See(Get<Button>("Mic"), open); See(Get<Button>("Expand"), input || steer); See(Get<Button>("Close"), open); // closing is always one click away
             See(Get<StackPanel>("ApprovalCard"), face == Face.Approval); See(Get<ScrollViewer>("AnswerCard"), face == Face.Answer || face == Face.Question); See(Get<Grid>("SteerRow"), steer);
-            double width = !open ? (peek ? Peek : app.Voice.On ? 136 : Small) : work && face == Face.Working ? Busy + (steer ? 60 : 0) : Wide; bool body = open && (face == Face.Answer || face == Face.Question || face == Face.Approval || steer);
+            double width = !open ? (peek ? Peek : app.Voice.On ? 136 : Small) : work && face == Face.Working ? Busy + 40 + (steer ? 60 : 0) : Wide; bool body = open && (face == Face.Answer || face == Face.Question || face == Face.Approval || steer);
             var bar = Get<Grid>("Bar"); bar.Margin = new Thickness(open ? 18 : 13, 0, open ? 10 : 13, 0); Get<ContentControl>("PulseSlot").Margin = new Thickness(0, 0, open ? 14 : 9, 0);
             Size(Get<Grid>("Host"), FrameworkElement.WidthProperty, width, ref wide); Size(bar, FrameworkElement.HeightProperty, open ? 58 : 34, ref tall);
             double h = 0; if (body) { var inner = Get<StackPanel>("BodyContent"); inner.Measure(new Size(width - 2, double.PositiveInfinity)); h = Math.Ceiling(inner.DesiredSize.Height); } Size(Get<Border>("Body"), FrameworkElement.HeightProperty, h, ref deep);

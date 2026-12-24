@@ -103,19 +103,19 @@ namespace WindowFall.Pilot
             show = Claim(HotShow, "Space", "P", "W"); Claim(HotStop, "X", "Q", "S", "Z"); Main.Keys(show, Settings.Talk);
 
             Voice.Partial += delegate(string t) { Later(delegate { if (!Voice.On) return; if (!talking && Busy && !Asking && Quick.Bare(t).Equals("stop", StringComparison.OrdinalIgnoreCase)) { Voice.Forget(); Bar.Partial(""); Stop(); return; } if (Main.HasKeyboard && !talking) Main.Partial(t); else Bar.Partial(t); }); };
-            Voice.Heard += delegate(string t) { Later(delegate { quietSince = DateTime.Now; if (Main.HasKeyboard) Main.Partial(""); else Bar.Partial(""); if (Voice.On) Heard(t, false); }); };
+            Voice.Heard += delegate(string t) { Later(delegate { quietSince = DateTime.Now; if (Main.HasKeyboard) Main.Partial(""); else Bar.Partial(""); if (!Voice.On) return; bool one = once; if (one) Voice.Stop(); Heard(t, one); }); };
             Voice.Trouble += delegate(string t) { Later(delegate { Notice(t); }); }; Voice.Changed += delegate { Later(delegate { Bar.Refresh(); Main.Refresh(); }); };
 
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Open the bar", null, delegate { Bar.Open(true); }); menu.Items.Add("Open the Pilot window", null, delegate { Main.Open(); }); menu.Items.Add("Settings", null, delegate { Main.ShowSettings(); });
             menu.Items.Add("Stop the current task", null, delegate { Stop(); }); menu.Items.Add(new Forms.ToolStripSeparator());
-            menu.Items.Add("Quit", null, delegate { Stop(); tray.Visible = false; claude.Dispose(); Voice.Dispose(); app.Shutdown(); });
+            menu.Items.Add("Quit", null, delegate { Quit(); });
             tray = new Forms.NotifyIcon { Icon = icon, Text = "WindowFall Pilot", Visible = true, ContextMenuStrip = menu };
             tray.MouseClick += delegate(object o, Forms.MouseEventArgs e) { if (e.Button == Forms.MouseButtons.Left) Main.Open(); };
             talk = new TalkKey(Settings.Talk); talk.Down += delegate { Later(TalkDown); }; talk.Up += delegate { Later(TalkUp); }; talk.Cancel += delegate { Later(TalkCancel); };
-            talk.DoubleTap += delegate { Later(delegate { ToggleVoice(); if (Voice.On) Bar.Open(false); else if (!Busy) Bar.RestIn(1); }); };
+            talk.DoubleTap += delegate { Later(delegate { if (!Settings.HandsFree && !Voice.On) return; ToggleVoice(); once = false; if (Voice.On) Bar.Open(false); else if (!Busy) Bar.RestIn(1); }); };
             SystemEvents.SessionSwitch += delegate(object o, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionLock) Later(delegate { Voice.Stop(); Stop(); }); };
-            var quiet = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; quiet.Tick += delegate { if (Voice.On && !talking && !Busy && (DateTime.Now - quietSince).TotalMinutes > 15) Voice.Stop(); }; quiet.Start();
+            var quiet = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) }; quiet.Tick += delegate { if (Voice.On && !talking && !Busy && (DateTime.Now - quietSince).TotalMinutes > 5) Voice.Stop(); }; quiet.Start();
             SystemEvents.UserPreferenceChanged += delegate { Later(delegate { if (Settings.Theme == "system") Restyle(); }); };
             claude.Saying = delegate(string t) { Later(delegate { if (Busy) Bar.Stream(t); }); }; Bar.Begin();
             Main.Account(new Account { Installed = true, SignedIn = true }, false); CheckAccount(); ThreadPool.QueueUserWorkItem(delegate { Apps.Names(); });
@@ -172,7 +172,8 @@ namespace WindowFall.Pilot
         void Notice(string text) { if (Main.Visible) MessageBox.Show(text, "Pilot"); else { Bar.Set(Face.Answer, text); Bar.Open(false); } }
 
         // ---- voice ----
-        public void ToggleVoice() { if (Voice.On) Voice.Stop(); else { Voice.Quiet(); quietSince = DateTime.Now; Voice.Start(true); Warm(); CheckMicrophone(); } }
+        bool once; // the microphone button takes one request and then stops listening
+        public void ToggleVoice() { once = true; if (Voice.On) Voice.Stop(); else { Voice.Quiet(); quietSince = DateTime.Now; Voice.Start(true); Warm(); CheckMicrophone(); } }
         public string TalkHint { get { return Settings.Talk == "off" ? "Click to type" : "Hold " + (Settings.Talk == "rightctrl" ? "right Ctrl" : Settings.Talk == "rightshift" ? "right Shift" : "F8") + " and talk, or click to type"; } }
         public void CursorOnTop() { ghost.Top(); }
 
@@ -207,7 +208,7 @@ namespace WindowFall.Pilot
             string plain = Quick.Bare(t).ToLowerInvariant(); bool named = Quick.Named(t);
             if (plain == "stop listening") { Voice.Stop(); return; }
             if (plain == "stop" || plain == "stop it" || plain == "cancel" || plain == "never mind") { if (Busy) Stop(); else Voice.Stop(); return; }
-            if (plain.Length == 0 || (Settings.OnlyByName && !byKey && !named)) return;
+            if (plain.Length == 0 || (!byKey && !named)) return;
             if (approving) return; // a voice in the room must never approve a step
             Submit(named ? Quick.Bare(t) : t, true);
         }
@@ -216,6 +217,7 @@ namespace WindowFall.Pilot
         bool approving;
         public async void Submit(string text, bool byVoice)
         {
+            if (quitting) return;
             if (Asking) { Note("you", text); answer = text; answered.Set(); return; }
             if (Busy) { lock (added) added.Add(text); Note("you", text); if (approving) Decide(false); else Bar.Doing("Got it: " + text); return; } // something else instead of the step that waits for a yes
             if (!account.SignedIn && Quick.Parse(text) == null) { Main.Open(); return; }
@@ -234,14 +236,20 @@ namespace WindowFall.Pilot
                 File.AppendAllText(Settings.FileIn("errors.log"), DateTime.Now.ToString("s") + " " + e + "\r\n");
                 result = "Something went wrong: " + e.Message + " Details are in " + Settings.FileIn("errors.log"); kind = "problem";
             }
-            if (owner != null) owner.Dispose(); owner = null; ghost.Hide(); run.Dispose(); run = null; Asking = approving = false; Native.timeEndPeriod(1); if (account.SignedIn) { var renew = claude.Renewal(); ThreadPool.QueueUserWorkItem(delegate { try { renew(); } catch (PilotException) { } }); } // the next task reports a problem
-            Note(kind, result); History.Save(); Bar.Set(Face.Answer, result); Bar.Open(false); Main.Refresh(); Bar.RestIn(10 + result.Length / 14);
+            if (owner != null) owner.Dispose(); owner = null; ghost.Hide(); run.Dispose(); run = null; Asking = approving = false; Native.timeEndPeriod(1); if (account.SignedIn && !quitting) { var renew = claude.Renewal(); ThreadPool.QueueUserWorkItem(delegate { try { renew(); } catch (PilotException) { } }); } // the next task reports a problem
+            Note(kind, result); History.Save(); if (quitting) return; Bar.Set(Face.Answer, result); Bar.Open(false); Main.Refresh(); Bar.RestIn(10 + result.Length / 14);
             if (kind == "answer" && agent.WasQuick) { var record = Current; await Task.Delay(1500); if (!Busy && !Voice.On && !Bar.HasKeyboard && Current == record) Bar.Hide(); return; } // nothing to read, so it leaves by itself
             if (kind != "stopped" && spoken && Settings.Speak) Voice.Say(result);
         }
         public void Stop() { Voice.Quiet(); if (run != null) { run.Cancel(); answered.Set(); } }
-        // Only a click by the owner gets here.
-        public void AllowAlways() { Settings.FullAccess = true; Settings.AskEveryStep = false; Settings.Save(); Decide(true); }
+        // Closing Pilot ends everything: the task, the microphone, the shortcuts, Claude and any command that still runs.
+        bool quitting;
+        public async void Quit()
+        {
+            if (quitting) return; quitting = true; allowed = false; Stop(); Voice.Stop(); tray.Visible = false; Main.Hide(); Bar.Gone(); ghost.Hide(); marker.Clear();
+            for (int i = 0; i < 30 && Busy; i++) await Task.Delay(50); // a cancelled task tidies up after itself
+            History.Save(); claude.Dispose(); tray.Dispose(); Process.GetCurrentProcess().Kill(); // at once: an orderly exit waits seconds for the speech engine, and nothing is left to save
+        }
         public void Decide(bool yes) { allowed = yes; answered.Set(); }
 
         // ---- IHost: called from the working thread ----

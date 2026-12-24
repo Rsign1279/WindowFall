@@ -26,7 +26,7 @@ namespace WindowFall.Pilot
         const int ReplyLimitMs = 90000, SilentMs = 20000; // a healthy reply sends something every second or two
         readonly Settings settings; readonly object gate = new object();
         readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
-        Process process; BlockingCollection<string> lines; StringBuilder errors; bool used;
+        readonly Leash leash = new Leash(); Process process; BlockingCollection<string> lines; StringBuilder errors; bool used;
         public Claude(Settings s) { settings = s; }
 
         public static string Find()
@@ -67,11 +67,9 @@ namespace WindowFall.Pilot
         public static Process SignIn() { return Process.Start(Info("auth login --claudeai", false)); }
 
         // The prompt says what happens with risky steps, so Claude does not avoid commands that would run at once.
-        public static string Prompt(bool full)
+        public static string Prompt()
         {
-            using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("prompt.txt"))) return r.ReadToEnd()
-                .Replace("{COMMANDS}", full ? "It runs at once, without asking the owner. Use it when it is the quickest or surest way." : "The owner has to approve each one, so use it only when nothing else can do the job.")
-                .Replace("{RISKY}", full ? "The owner gave you full access, so never ask for permission. Just do what the task needs." : "Pilot asks the owner before risky steps, so do not ask for permission yourself.");
+            using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("prompt.txt"))) return r.ReadToEnd();
         }
 
         // Starting takes a moment, so Pilot does it before the owner has finished typing.
@@ -82,11 +80,11 @@ namespace WindowFall.Pilot
                 if (process != null && !process.HasExited) return;
                 if (Find() == null) throw new SignInException();
                 string prompt = Settings.FileIn("prompt.txt");
-                File.WriteAllText(prompt, Prompt(settings.FullAccess && !settings.AskEveryStep) + (settings.Instructions.Trim().Length > 0 ? "\n\nThe owner's standing instructions:\n" + settings.Instructions.Trim() : ""), new UTF8Encoding(false));
+                File.WriteAllText(prompt, Prompt() + (settings.Instructions.Trim().Length > 0 ? "\n\nThe owner's standing instructions:\n" + settings.Instructions.Trim() : ""), new UTF8Encoding(false));
                 var start = Info("-p --input-format stream-json --output-format stream-json --include-partial-messages --verbose --no-session-persistence --tools \"\" --strict-mcp-config --setting-sources \"\" --effort low"
                     + " --model " + settings.Model + " --system-prompt-file \"" + prompt + "\"", true);
                 start.EnvironmentVariables["MAX_THINKING_TOKENS"] = "0"; // measured: just as often right, about 1.4 seconds a reply, and never the 20 seconds of silent thinking that happened now and then
-                var p = Process.Start(start);
+                var p = Process.Start(start); leash.Hold(p);
                 var q = new BlockingCollection<string>(); var e = new StringBuilder();
                 p.OutputDataReceived += delegate(object o, DataReceivedEventArgs a) { if (a.Data == null) q.CompleteAdding(); else q.Add(a.Data); };
                 p.ErrorDataReceived += delegate(object o, DataReceivedEventArgs a) { if (a.Data != null) lock (e) e.AppendLine(a.Data); };

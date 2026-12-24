@@ -32,7 +32,7 @@ namespace WindowFall.Pilot
 
     public class Agent
     {
-        const int MaxTurns = 60;
+        const int MaxTurns = 25;
         readonly IBrain brain; readonly Settings settings; readonly IHost host;
         readonly StringBuilder news = new StringBuilder(); string earlier = "", written = "", wanted = "";
         byte[] picture; Native.RECT area; IntPtr pictured;
@@ -269,7 +269,7 @@ namespace WindowFall.Pilot
             if (Spots(step) && !hasPicture) throw new PilotException("use look first, then give positions in the next reply.");
             var rule = Policy.Check(step, c);
             if (rule.Verdict == Verdict.Refuse) throw new PilotException(rule.Reason);
-            if ((rule.Verdict == Verdict.Ask && !settings.FullAccess) || (settings.AskEveryStep && Changes(step.Action)))
+            if (rule.Verdict == Verdict.Ask || (settings.AskEveryStep && Changes(step.Action)))
             {
                 bool yes = host.Approve(what, rule.Reason); ct.ThrowIfCancellationRequested();
                 if (!yes) throw new PilotException("the owner said no to this. Do not do it in any other way either. Go on without it, or finish and say what was not done.");
@@ -399,8 +399,9 @@ namespace WindowFall.Pilot
             var info = new ProcessStartInfo("powershell.exe", "-NoLogo -NoProfile -NonInteractive -OutputFormat Text -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script))) {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8,
                 WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
-            using (var p = Process.Start(info))
+            using (var leash = new Leash()) using (var p = Process.Start(info))
             {
+                leash.Hold(p);
                 var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync();
                 var clock = Stopwatch.StartNew();
                 while (!p.WaitForExit(100))
@@ -411,7 +412,7 @@ namespace WindowFall.Pilot
                     ct.ThrowIfCancellationRequested();
                     throw new PilotException("the command took longer than 90 seconds and was stopped.");
                 }
-                p.WaitForExit();
+                p.WaitForExit(); leash.LetGo();
                 string text = (o.Result.Trim() + (e.Result.Trim().Length > 0 ? "\nErrors: " + e.Result.Trim() : "")).Trim();
                 return (p.ExitCode == 0 ? "output: " : "exit code " + p.ExitCode + ", output: ") + (text.Length == 0 ? "(none)" : Desktop.Short(text, 2500));
             }

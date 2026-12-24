@@ -49,8 +49,8 @@ namespace WindowFall.Pilot
             switch (s.Action)
             {
                 case "system": case "files": case "look": case "wait": case "ask": case "done": case "switch": case "scroll": case "hover": case "point": case "point_at": return Ruling.Allow();
-                case "close": return Ruling.Ask("Closing a window can lose unsaved work.");
-                case "powershell": return Ruling.Ask("This runs a command on your PC.");
+                case "close": return AskedToClose(c) ? Ruling.Allow() : Ruling.Ask("You did not ask to close this.");
+                case "powershell": return Commands.Check(s.Text);
                 case "open": return Open(s, c);
                 case "click": case "double_click": case "right_click": case "click_at": return Click(c.Target, c);
                 case "drag": return Drag(c);
@@ -58,6 +58,15 @@ namespace WindowFall.Pilot
                 case "key": return Key(s, c);
                 default: return Ruling.Refuse("Unknown action: " + s.Action);
             }
+        }
+
+        // The owner's own words must ask for closing and must mean this window. The window itself still asks about unsaved work.
+        static bool AskedToClose(StepContext c)
+        {
+            if (!Regex.IsMatch(c.Task, @"\b(close|closing|quit|exit|shut)\b", Loose)) return false;
+            if (Regex.IsMatch(c.Task, @"\b(close|quit|exit|shut) (it|this|that|the window|this window|this app|everything|all)\b", Loose)) return true;
+            string task = Apps.Flat(c.Task), title = c.WindowTitle; int cut = title.LastIndexOf(" - ", StringComparison.Ordinal); string app = cut < 0 ? title : title.Substring(cut + 3);
+            return Apps.Flat(c.Process).Length > 2 && task.Contains(Apps.Flat(c.Process)) || Regex.Matches(app, @"[\p{L}\p{Nd}]{4,}").Cast<Match>().Any(m => task.Contains(Apps.Flat(m.Value)));
         }
 
         // Saving writes a file the owner may not want, or over one they do.
@@ -162,7 +171,7 @@ namespace WindowFall.Pilot
                 case "right_click": return "Right-click " + on + app;
                 case "type": return "Type into " + on + app + ": " + s.Text;
                 case "append": return "Add to " + on + app + ": " + s.Text;
-                case "key": return "Press " + s.Text + app;
+                case "key": return "Press " + s.Text + app + (Regex.IsMatch(s.Text, "enter", Loose) && c.Written.Trim().Length > 0 ? ", after typing: " + Desktop.Short(c.Written.Trim(), 160) : "");
                 case "scroll": return "Scroll " + s.Text;
                 case "hover": return "Move over " + on + app;
                 case "drag": return "Drag from " + on + app;

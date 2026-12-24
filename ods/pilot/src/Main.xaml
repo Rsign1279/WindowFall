@@ -20,7 +20,7 @@
       <StackPanel x:Name="Caption" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Panel.ZIndex="5">
         <Button x:Name="MinButton" Style="{StaticResource Icon}" Content="&#xE921;" FontSize="11" AutomationProperties.Name="Minimise"/>
         <Button x:Name="MaxButton" Style="{StaticResource Icon}" Content="&#xE922;" FontSize="11" AutomationProperties.Name="Maximise"/>
-        <Button x:Name="CloseButton" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="11" AutomationProperties.Name="Close"/></StackPanel>
+        <Button x:Name="CloseButton" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="11" ToolTip="Close Pilot completely" AutomationProperties.Name="Close"/></StackPanel>
 
       <Grid x:Name="Work" Margin="44,0,44,26" MaxWidth="820">
         <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -64,16 +64,15 @@
         <TextBlock Text="Where the bar sits" FontWeight="SemiBold" Margin="0,22,0,8"/>
         <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Place0" GroupName="p" Style="{StaticResource Choice}" Content="Top left"/><RadioButton x:Name="Place1" GroupName="p" Style="{StaticResource Choice}" Content="Top middle"/><RadioButton x:Name="Place2" GroupName="p" Style="{StaticResource Choice}" Content="Top right"/></UniformGrid></Border>
         <CheckBox x:Name="KeepBar" Style="{StaticResource Switch}" Content="Keep the bar on screen at all times" Margin="0,8,0,0"/>
-        <TextBlock Text="Hold to talk" FontWeight="SemiBold" Margin="0,22,0,2"/><TextBlock Text="Tap the key twice for hands-free. Tap twice again, or say “stop listening”, to end it." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
+        <TextBlock Text="Hold to talk" FontWeight="SemiBold" Margin="0,22,0,2"/><TextBlock Text="Pilot only listens while you hold this key, or for one request after you click the microphone." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
         <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><UniformGrid Rows="1"><RadioButton x:Name="Talk0" GroupName="k" Style="{StaticResource Choice}" Content="Right Ctrl"/><RadioButton x:Name="Talk1" GroupName="k" Style="{StaticResource Choice}" Content="Right Shift"/><RadioButton x:Name="Talk2" GroupName="k" Style="{StaticResource Choice}" Content="F8"/><RadioButton x:Name="Talk3" GroupName="k" Style="{StaticResource Choice}" Content="Off"/></UniformGrid></Border>
         <TextBlock Text="Microphone" FontWeight="SemiBold" Margin="0,22,0,2"/><TextBlock Text="Your voice is turned into text on this PC and is never saved. Claude only gets the text." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
         <Border Background="{DynamicResource Base}" CornerRadius="10" Padding="3"><StackPanel x:Name="Microphones"/></Border>
         <TextBlock Text="Standing instructions" FontWeight="SemiBold" Margin="0,22,0,2"/><TextBlock Text="Pilot reads these before every task, for example which browser or folders you use." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
         <Border Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="12,10"><TextBox x:Name="Instructions" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="150" MaxLength="4000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Standing instructions"/></Border>
-        <CheckBox x:Name="OnlyByName" Style="{StaticResource Switch}" Content="In hands-free, only listen when I start with “Pilot”" Margin="0,16,0,0"/>
+        <CheckBox x:Name="HandsFree" Style="{StaticResource Switch}" Content="Hands-free: tap the key twice, then start with “Pilot”" Margin="0,16,0,0"/>
         <CheckBox x:Name="Speak" Style="{StaticResource Switch}" Content="Read answers aloud when I speak to Pilot"/>
-        <CheckBox x:Name="FullAccess" Style="{StaticResource Switch}" Content="Full access: never ask for permission"/>
-        <TextBlock Text="Pilot runs commands, sends, deletes and changes settings without asking. It still never types passwords or card numbers." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,64,6"/>
+        <TextBlock Text="Pilot always asks before it sends, deletes, buys, installs, downloads or changes anything important. This cannot be turned off." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,64,6"/>
         <CheckBox x:Name="EveryStep" Style="{StaticResource Switch}" Content="Ask me before every step"/>
         <CheckBox x:Name="Startup" Style="{StaticResource Switch}" Content="Start with Windows"/>
         <DockPanel Margin="0,14,0,0"><Button x:Name="ClearHistory" DockPanel.Dock="Right" Content="Delete all"/><TextBlock Text="Task history on this PC" VerticalAlignment="Center"/></DockPanel>

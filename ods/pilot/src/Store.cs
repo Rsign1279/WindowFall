@@ -16,7 +16,7 @@ namespace WindowFall.Pilot
 
         public string Model = "sonnet", Color = "#FFB000", Theme = "system", Place = "center", Instructions = "", Talk = "rightctrl", Microphone = ""; // Microphone: empty follows Windows
         public int Speed = 1; // 0 deliberate, 1 balanced, 2 fast
-        public bool Speak = true, OnlyByName, AskEveryStep, FullAccess, StartWithWindows, KeepBar = true;
+        public bool Speak = true, HandsFree, AskEveryStep, StartWithWindows, KeepBar = true;
 
         public static string Folder { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WindowFall Pilot"); } }
         public static string FileIn(string name) { Directory.CreateDirectory(Folder); return Path.Combine(Folder, name); }
@@ -36,7 +36,6 @@ namespace WindowFall.Pilot
             if (s.Place != "left" && s.Place != "right") s.Place = d.Place;
             if (!TalkKeys.Contains(s.Talk)) s.Talk = d.Talk;
             if (s.Speed < 0 || s.Speed > 2) s.Speed = d.Speed;
-            if (s.AskEveryStep) s.FullAccess = false; // the careful one wins
             s.Instructions = s.Instructions ?? ""; s.Microphone = s.Microphone ?? "";
             return s;
         }

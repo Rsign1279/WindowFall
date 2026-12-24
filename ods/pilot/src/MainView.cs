@@ -36,8 +36,8 @@ namespace WindowFall.Pilot
             foreach (Button b in Get<StackPanel>("Caption").Children) WindowChrome.SetIsHitTestVisibleInChrome(b, true);
             win.SourceInitialized += delegate { handle = new WindowInteropHelper(win).Handle; Dress(); };
             win.StateChanged += delegate { Get<Grid>("Root").Margin = new Thickness(win.WindowState == WindowState.Maximized ? 7 : 0); Get<Button>("MaxButton").Content = win.WindowState == WindowState.Maximized ? "\uE923" : "\uE922"; };
-            win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { e.Cancel = true; win.Hide(); };
-            Get<Button>("MinButton").Click += delegate { win.WindowState = WindowState.Minimized; }; Get<Button>("CloseButton").Click += delegate { win.Hide(); };
+            win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { e.Cancel = true; app.Quit(); };
+            Get<Button>("MinButton").Click += delegate { win.WindowState = WindowState.Minimized; }; Get<Button>("CloseButton").Click += delegate { app.Quit(); };
             Get<Button>("MaxButton").Click += delegate { win.WindowState = win.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; };
 
             Get<Button>("NewTask").Click += delegate { if (!app.Busy) app.NewTask(); settings = false; Select(app.Busy ? app.Current : null); Input.Focus(); };
@@ -171,8 +171,8 @@ namespace WindowFall.Pilot
                 string color = Settings.Colors[i]; var r = new RadioButton { GroupName = "c", Style = (Style)win.FindResource("Swatch"), Background = (Brush)new BrushConverter().ConvertFromString(color), ToolTip = names[i] }; AutomationProperties.SetName(r, names[i]);
                 r.Checked += delegate { if (!filling) { s.Color = color; app.SettingsChanged(); } }; fill.Add(delegate { r.IsChecked = s.Color == color; }); Get<StackPanel>("Swatches").Children.Add(r);
             }
-            Pick("Talk", 4, delegate { return Array.IndexOf(Settings.TalkKeys, s.Talk); }, delegate(int i) { s.Talk = Settings.TalkKeys[i]; }); Flip("OnlyByName", delegate { return s.OnlyByName; }, delegate(bool b) { s.OnlyByName = b; });
-            Flip("Speak", delegate { return s.Speak; }, delegate(bool b) { s.Speak = b; }); Flip("EveryStep", delegate { return s.AskEveryStep; }, delegate(bool b) { s.AskEveryStep = b; if (b) { s.FullAccess = false; Refill(); } }); Flip("FullAccess", delegate { return s.FullAccess; }, delegate(bool b) { s.FullAccess = b; if (b) { s.AskEveryStep = false; Refill(); } }); Flip("Startup", delegate { return s.StartWithWindows; }, delegate(bool b) { s.StartWithWindows = b; });
+            Pick("Talk", 4, delegate { return Array.IndexOf(Settings.TalkKeys, s.Talk); }, delegate(int i) { s.Talk = Settings.TalkKeys[i]; }); Flip("HandsFree", delegate { return s.HandsFree; }, delegate(bool b) { s.HandsFree = b; });
+            Flip("Speak", delegate { return s.Speak; }, delegate(bool b) { s.Speak = b; }); Flip("EveryStep", delegate { return s.AskEveryStep; }, delegate(bool b) { s.AskEveryStep = b; }); Flip("Startup", delegate { return s.StartWithWindows; }, delegate(bool b) { s.StartWithWindows = b; });
             var text = Get<TextBox>("Instructions"); fill.Add(delegate { text.Text = s.Instructions; }); text.LostKeyboardFocus += delegate { if (text.Text != s.Instructions) { s.Instructions = text.Text; app.SettingsChanged(); } };
             Flip("KeepBar", delegate { return s.KeepBar; }, delegate(bool b) { s.KeepBar = b; });
             fill.Add(delegate // the microphones that are plugged in right now

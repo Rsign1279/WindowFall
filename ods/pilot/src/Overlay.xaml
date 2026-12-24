@@ -22,7 +22,7 @@
             <TextBlock x:Name="Clock" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="8,0,8,0" Typography.NumeralAlignment="Tabular"/>
             <Button x:Name="StopButton" Content="Stop" Height="34" Margin="4,0,2,0"/>
             <Button x:Name="Expand" Style="{StaticResource Icon}" Content="&#xE740;" ToolTip="Open the Pilot window" AutomationProperties.Name="Open the Pilot window"/>
-            <Button x:Name="Close" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="12" ToolTip="Hide" AutomationProperties.Name="Hide"/>
+            <Button x:Name="Close" Style="{StaticResource Icon}" Content="&#xE8BB;" FontSize="12" ToolTip="Close Pilot completely" AutomationProperties.Name="Close Pilot"/>
           </StackPanel>
         </Grid>
         <Border x:Name="Body" Height="0" ClipToBounds="True"><StackPanel x:Name="BodyContent" VerticalAlignment="Top">
@@ -30,7 +30,7 @@
           <StackPanel x:Name="ApprovalCard" Margin="18,14,18,16">
             <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto" Focusable="False"><TextBlock x:Name="ApprovalWhat" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/></ScrollViewer>
             <TextBlock x:Name="ApprovalReason" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,14"/>
-            <StackPanel Orientation="Horizontal"><Button x:Name="Yes" Style="{StaticResource Primary}" Content="Allow" MinWidth="110"/><Button x:Name="No" Content="Don't allow" MinWidth="110" Margin="8,0,0,0"/><Button x:Name="Always" Content="Never ask again" MinWidth="130" Margin="8,0,0,0" ToolTip="Gives Pilot full access: it runs commands and presses buttons such as Send and Delete without asking. You can turn this off in Settings."/></StackPanel>
+            <StackPanel Orientation="Horizontal"><Button x:Name="Yes" Style="{StaticResource Primary}" Content="Allow" MinWidth="110"/><Button x:Name="No" Content="Don't allow" MinWidth="110" Margin="8,0,0,0"/></StackPanel>
           </StackPanel>
           <ScrollViewer x:Name="AnswerCard" MaxHeight="280" VerticalScrollBarVisibility="Auto" Padding="18,14,14,16" Focusable="False"><TextBox x:Name="Answer" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="Pilot's answer"/></ScrollViewer>
           <Grid x:Name="SteerRow" Height="48" Margin="18,0,12,0"><TextBlock x:Name="SteerHint" Text="Add or change something while Pilot works" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" IsHitTestVisible="False" Margin="2,0,0,0"/><TextBox x:Name="Steer" VerticalContentAlignment="Center" MaxLength="4000" AutomationProperties.Name="Add or change something"/></Grid>
