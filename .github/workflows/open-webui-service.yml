@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
           python-version: '3.11'
-      # bcrypt and argon2-cffi at the versions Open WebUI v0.11.4 ships, for the
+      # bcrypt and argon2-cffi at the versions Open WebUI v0.12.4 ships, for the
       # built-in administrator's password check.
       - name: Install pytest and Open WebUI's password hashing
         run: python -m pip install 'pytest>=8,<9' 'bcrypt==5.0.0' 'argon2-cffi==25.1.0'
