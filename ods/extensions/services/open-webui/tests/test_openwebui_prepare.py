@@ -23,8 +23,8 @@ SERVICE = Path(__file__).resolve().parents[1]
 ODS = SERVICE.parents[2]
 SCRIPT = SERVICE / "openwebui-prepare.py"
 WRAPPER = SERVICE / "openwebui-entrypoint.sh"
-PIN = ("ghcr.io/open-webui/open-webui:v0.11.4"
-       "@sha256:9591b13f13843c7721c2b8eaf7382846c81b3ffe126526d1888d1fed50c6a33f")
+PIN = ("ghcr.io/open-webui/open-webui:v0.12.4"
+       "@sha256:a5b9e403d19154796850679c8c5d1295301cee954be8b84ddd62af92426558f7")
 
 SPEC = importlib.util.spec_from_file_location("openwebui_prepare", SCRIPT)
 assert SPEC and SPEC.loader
@@ -507,7 +507,7 @@ def test_the_wrapper_checks_the_built_in_administrator_whenever_other_devices_ca
 
 
 def add_account(database: Path, email: str, password_hash: str, active: bool = True) -> None:
-    """Open WebUI's credential table, as v0.11.4 defines it (models/auths.py)."""
+    """Open WebUI's credential table, as v0.12.4 defines it (models/auths.py)."""
     with closing(sqlite3.connect(database)) as connection:
         connection.execute("CREATE TABLE IF NOT EXISTS auth (id TEXT PRIMARY KEY, email TEXT, password TEXT, active BOOLEAN)")
         connection.execute("INSERT INTO auth VALUES (?, ?, ?, ?)", (email, email, password_hash, active))
