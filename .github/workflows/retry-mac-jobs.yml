@@ -1,0 +1,49 @@
+name: Retry Mac jobs
+
+# GitHub cancels a job when it has no Mac free for about 15 minutes, which turns
+# a push red although no test ran. This reruns just those jobs. A job that
+# started is never rerun, so a real failure stays red.
+#
+# It runs only for main, always from main's own copy of the script, and never for
+# pull requests.
+on:
+  workflow_run:
+    types: [completed]
+    # Every workflow with a Mac job that runs on a push or on a schedule;
+    # test_rerun_unstarted_mac_jobs.py fails when one is missing.
+    workflows:
+      - Compose report redaction
+      - Dashboard
+      - Matrix Smoke
+      - Native LLM bridge contracts
+      - Release source contracts
+      - Runtime security contracts
+      - Test install readiness
+
+permissions: {}
+
+concurrency:
+  group: retry-mac-jobs-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      contains(fromJSON('["push", "schedule"]'), github.event.workflow_run.event) &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      actions: write # rerun a job
+      checks: read # read why a job was cancelled
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+        with:
+          persist-credentials: false
+      - name: Rerun Mac jobs that never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 .github/scripts/rerun-unstarted-mac-jobs.py "$RUN_ID"

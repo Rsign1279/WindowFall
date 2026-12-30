@@ -209,6 +209,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install 'PyYAML==6.0.3' 'pytest==8.4.2'
       - run: python .github/scripts/test_security_workflows.py
+      - run: python .github/scripts/test_rerun_unstarted_mac_jobs.py
       - run: python -m pytest .github/scripts/test_release_source.py -q
       - run: python ods/tests/contracts/test-private-service-ports.py
       - run: python ods/scripts/check-dependency-pins.py
