@@ -17,9 +17,8 @@ uv pip compile ods/extensions/services/dashboard-api/requirements.txt \
   -o ods/extensions/services/dashboard-api/requirements.lock
 ```
 
-The dashboard API requires Python 3.11 or newer, matching its production
-container and Pillow 13. Use `--python-version 3.10` when replacing
-`dashboard-api` with another service; their existing lock targets are unchanged.
+Use Python 3.11 for dashboard-api and privacy-shield, and 3.12 for ape and
+token-spy. These match their production images. Use 3.10 for the other locks.
 This does not change the installer host-Python requirement. Existing versions are
 retained where they still satisfy the inputs; use `--upgrade-package NAME` for
 a reviewed transitive update. Commit the input and lock together. Do not edit

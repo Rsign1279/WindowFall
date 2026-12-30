@@ -28,6 +28,15 @@ class Ranges(unittest.TestCase):
         self.assertFalse(MODULE.repository_range_affects("2.6.4", misfiled))
         self.assertTrue(MODULE.repository_range_affects("1.100.0", misfiled))
 
+    def test_open_ended_range_with_one_fixed_release(self):
+        advisory = {"vulnerable_version_range": ">= 1.65.0", "patched_versions": "1.114.3"}
+        self.assertTrue(MODULE.repository_range_affects("1.114.2", advisory))
+        self.assertFalse(MODULE.repository_range_affects("1.114.3", advisory))
+        self.assertFalse(MODULE.repository_range_affects("2.50.20", advisory))
+        for patched in ("", "1.114.3, 2.1.0", "1.0.0"):
+            advisory["patched_versions"] = patched
+            self.assertTrue(MODULE.repository_range_affects("2.50.20", advisory))
+
     def test_ordinary_patched_versions_are_not_bounds(self):
         normal = {"vulnerable_version_range": "< 2.20.7", "patched_versions": "2.20.7"}
         self.assertTrue(MODULE.repository_range_affects("2.6.4", normal))

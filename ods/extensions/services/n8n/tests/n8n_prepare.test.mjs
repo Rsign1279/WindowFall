@@ -34,7 +34,7 @@ exports.hashSync = (password, rounds) => {
 exports.compareSync = (password, hash) => hash.slice(29) === digest(hash.slice(7, 29), password);
 `;
 
-function install(version = "2.41.6") {
+function install(version = "2.50.20") {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "ods-n8n-prepare-"));
   const packageDir = path.join(root, "n8n");
   fs.mkdirSync(path.join(packageDir, "node_modules", "bcryptjs"), { recursive: true });
@@ -78,7 +78,7 @@ test("a new install takes its owner from .env and keeps one hash", () => {
     assert.equal(fs.statSync(hashFile).mode & 0o777, 0o600);
   }
   assert.deepEqual(backups(folder), [], "there is no database to back up yet");
-  assert.equal(fs.readFileSync(path.join(folder, ".ods-n8n-version"), "utf8"), "2.41.6\n");
+  assert.equal(fs.readFileSync(path.join(folder, ".ods-n8n-version"), "utf8"), "2.50.20\n");
   // A restart with the same password keeps the hash, so sessions survive.
   assert.equal(quietMain(env).result, "env");
   assert.equal(fs.readFileSync(hashFile, "utf8"), first);
@@ -210,6 +210,7 @@ test("the entrypoint and compose file match the script", () => {
   // tini becomes PID 1 only after the unset.
   const unset = entrypoint.indexOf("unset ODS_N8N_OWNER_PASSWORD");
   assert.ok(unset > 0 && unset < entrypoint.indexOf("exec tini -- /docker-entrypoint.sh"));
+  assert.ok(compose.includes('NODES_EXCLUDE=["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger"]'));
   assert.ok(compose.includes('entrypoint: ["/bin/sh", "/opt/ods/n8n-entrypoint.sh"]'));
   // Until then the script is PID 1, so it handles stop signals itself.
   assert.ok(entrypoint.indexOf("trap 'exit 143' TERM") < entrypoint.indexOf("owner_source="));

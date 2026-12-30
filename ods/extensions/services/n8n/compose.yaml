@@ -1,6 +1,6 @@
 services:
   n8n:
-    image: n8nio/n8n:2.41.6@sha256:87e0bab2c93192e8dd885ff7b0697c22a1bd97489568a8c67cc140fd7dbb342d
+    image: n8nio/n8n:2.50.20@sha256:3c9a1d50887db9e6b4ba90cc68528c92ec0bf13527be0ad9ef3220434e456899
     container_name: ods-n8n
     restart: unless-stopped
     user: "${N8N_RUN_USER:-${ODS_UID:-1000}:${ODS_GID:-1000}}"
@@ -12,6 +12,8 @@ services:
       # Colima's 501). The image's /home/node is not traversable by that UID;
       # keep the persistent data mount at n8n's resolved user-folder path.
       - HOME=/tmp
+      # Keep host command and local file triggers disabled across upgrades.
+      - 'NODES_EXCLUDE=["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger"]'
       - N8N_USER_FOLDER=/tmp
       # Read only by n8n-prepare.mjs, which sets n8n's owner from them where
       # no owner exists yet; n8n-entrypoint.sh unsets both before n8n starts.

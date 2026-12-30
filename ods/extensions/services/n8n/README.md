@@ -18,6 +18,11 @@ n8n is a visual workflow automation platform that connects ODS's AI capabilities
 
 ## Configuration
 
+ODS disables the Execute Command and Local File Trigger nodes. Workflows that use
+either node need to be updated before they can run. This limits exposure to
+[GHSA-365g-vjw2-grx8](https://github.com/n8n-io/n8n/security/advisories/GHSA-365g-vjw2-grx8),
+which lists no patched release.
+
 Environment variables (set in `.env`):
 
 | Variable | Default | Description |
@@ -136,8 +141,8 @@ docker compose logs n8n
 
 ## License
 
-The ODS integration does not relicense n8n. The pinned n8n 2.41.6 release uses
-the [Sustainable Use License and enterprise exceptions](https://github.com/n8n-io/n8n/blob/n8n%402.41.6/LICENSE.md).
+The ODS integration does not relicense n8n. The pinned n8n 2.50.20 release uses
+the [Sustainable Use License and enterprise exceptions](https://github.com/n8n-io/n8n/blob/n8n%402.50.20/LICENSE.md).
 Its internal-business/personal-use permissions differ from its restrictions on
 providing or distributing the software to others. Review those terms before
 selling an appliance, offering a hosted service, or redistributing n8n; do not

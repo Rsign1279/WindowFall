@@ -101,10 +101,17 @@ def repository_range_affects(version, vulnerability):
     vulnerable '>= 0.211.0' with patched '< 1.122.0'. A patched value that starts
     with a comparison operator is read as part of the vulnerable range.
     """
-    affected = in_range(version, vulnerability.get('vulnerable_version_range') or '')
+    spec = vulnerability.get('vulnerable_version_range') or ''
+    affected = in_range(version, spec)
     patched = (vulnerability.get('patched_versions') or '').strip()
     if affected and re.match(r'(<=|>=|<|>)', patched):
         return in_range(version, patched)
+    # Some publishers give only a lower bound and a single fixed release.
+    # Preserve explicit ranges and leave multi-branch fixes to the publisher.
+    if (affected and re.fullmatch(r'\s*>=?\s*v?\d+\.\d+\.\d+\s*', spec)
+            and re.fullmatch(r'v?\d+\.\d+\.\d+', patched)
+            and in_range(patched, spec)):
+        return in_range(version, '<' + patched)
     return affected
 
 
