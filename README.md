@@ -1,7 +1,9 @@
 
 # WindowFall
 
-**A Windows-focused fork of [ODS](https://github.com/Osmantic/ODS), private AI on hardware you own, with a redesigned app and a smooth cursor you can make your own.**
+WindowFall is a Windows-focused fork of [Osmantic/ODS](https://github.com/Osmantic/ODS), an Apache-2.0 project for running AI on your own hardware. Use the redesigned dashboard to manage local models and services, or run [Pilot](ods/pilot/README.md) separately to control Windows apps by voice or keyboard.
+
+[Try the dashboard](#try-it-without-installing) · [Maintaining this fork](#maintaining-this-fork) · [Changelog](CHANGELOG.md)
 
 ![WindowFall home screen with starter ideas and light falling through a window](ods/docs/images/windowfall/home.webp)
 
@@ -11,12 +13,19 @@
 
 ## What this fork changes
 
-- **A new look.** One slate palette, six accent colors, larger text, readings as tiles, models and extensions as cards, and starter ideas on the home screen.
-- **A smooth cursor.** Four styles, any color, size, smoothness, snap to buttons, click ripple and trail, in **Settings → Cursor**. The tip is never delayed; only the halo glides. It turns itself off for touch, reduced motion and Windows contrast themes, and text fields keep the normal text cursor.
-- **Lighter on Windows.** Icons, meters and the mascot no longer animate when nothing is happening, and built-in wallpapers no longer blur the whole window live. With the Dashboard open and idle in Edge, the browser's GPU process went from about 31% to 3% of one CPU core (one PC, sample data, so expect different numbers on yours).
-- **Pilot, an agent for your Windows apps.** Tell your PC what to do by typing or talking, and it reads the screen, clicks, types and opens apps with its own cursor while you watch. It runs on your Claude subscription, asks before risky steps and leaves passwords to you. It is a small separate app that works without the rest of the stack: see [Pilot](ods/pilot/README.md).
-- **Works next to Ollama.** Setup picks a free port when Ollama for Windows already uses 11434, instead of stopping.
-- **Windows PowerShell 5.1.** The Windows test that needed a newer PowerShell now runs on the version that ships with Windows, and the install command below installs this fork.
+- **Dashboard.** The home screen suggests ways to get started. Tiles show live readings, cards organize models and extensions, and six accent colors let you personalize the interface.
+- **Smooth cursor.** In **Settings → Cursor**, choose a style, color, size and smoothing level. Only the halo glides, so the pointer stays precise. You can also enable button snapping, click ripples and a trail.
+- **Less idle GPU work on Windows.** Animations pause when the dashboard is idle, and built-in wallpapers come pre-blurred. On one Windows PC running the demo in Edge, the GPU process used about 3% of one CPU core at idle, down from 31%.
+- **Pilot.** This local Windows agent reads the active window, opens apps, clicks and types. It uses Claude Code with your Claude subscription to interpret spoken or typed requests. Say “Pilot” first in hands-free mode, which is off by default.
+- **Ollama compatibility.** If Ollama for Windows already uses port `11434`, setup picks a free port so both can run on the same PC.
+- **Windows PowerShell 5.1.** The release bootstrap test now runs without loading PowerShell 7 modules.
+- **Security fixes.** The dashboard updates `react-router-dom` to `7.18.8`, and Courier pins `lxml_html_clean` to `0.4.7`. The [changelog](CHANGELOG.md) lists the advisories these versions address.
+
+## Maintaining this fork
+
+Rahul Viswanath ([@Rsign1279](https://github.com/Rsign1279)) is the primary maintainer. The app tracks [upstream ODS releases](https://github.com/Osmantic/ODS/releases) for update notices. Upstream fixes reach WindowFall once they are merged here.
+
+[GitHub Actions](.github/workflows) runs lint and test checks, including dashboard tests and Pilot checks on Windows. [Dependabot](.github/dependabot.yml) checks npm, pip and GitHub Actions dependencies weekly. The [weekly advisory check](.github/workflows/upstream-advisories.yml) compares selected pinned versions with the GitHub Advisory Database and updates a tracking issue. Please report vulnerabilities privately through the [security policy](SECURITY.md).
 
 Everything else, including the services and Portal, is ODS.
 
